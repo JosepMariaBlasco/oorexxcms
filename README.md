@@ -72,10 +72,12 @@ Not yet: files.
 ## Tests
 
 ```
-wast2json file.wast -o DIR/file/file.json      # wabt 1.0.34, one directory each
+tests/prepare.sh TESTSUITE OUT                     # the official ones, to JSON
 gcc -O2 -Isrc -o /tmp/wspec $(ls src/*.c | grep -v wmain) tests/wspec.c
-tests/runspec.sh DIR
+tests/runspec.sh OUT/js                            # and OUT/eh, OUT/thr, OUT/tail
 ```
+
+`cms/build.sh` compiles everything inside VM/370 and runs the examples. By hand:
 
 On CMS (everything goes through the card reader, port 3505, which must be
 `sockdev ebcdic`: `cms/send.py`, with `-b` for a `.wasm`):
