@@ -114,6 +114,15 @@ void mfill(Mem *m, u32 a, int c, u32 n);
 void mcopy(Mem *m, u32 d, Mem *q, u32 s, u32 n);
 #define INMEM(m, a, n) ((n) <= (m)->size && (a) <= (m)->size - (n))
 
+/* wcode: code pages */
+int toloc(int c);
+int toasc(int c);
+int sameas(u8 *s, u32 n, char *lit);
+/* wasi */
+int wasires(Imp *im, Ext *x);
+extern int wargc, wexit;
+extern char **wargv;
+
 /* w64 */
 W mk64(u32 h, u32 l);
 W add64(W a, W b);

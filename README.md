@@ -16,7 +16,20 @@ and execution. It passes the official tests of that version, 27,289 of 27,289
   GCC 3.2.3 (`results/2026-12-22-vm370.txt`);
 - on Linux, x86-64 and an emulated big-endian machine (s390x, with qemu).
 
-Not yet: threads and atomics, exceptions, WASI, a `WASM` command.
+The command is `WASM name [arguments]`, and runs `NAME WASM`: programs of the console,
+with a small part of WASI preview 1 (`src/wasi.c`: console, arguments, clock, random
+numbers, exit; no files yet). Text is converted between UTF-8 and EBCDIC (1047).
+
+```
+wasm hola uno dos
+Hola, Sam. ¿Qué tal? Esto es WebAssembly.
+  1: uno
+  2: dos
+0.1 + 0.2 = 0.30000000000000004
+Ready; T=0.11/0.12 18:33:34
+```
+
+Not yet: threads and atomics, exceptions, files.
 
 ## Design
 
@@ -44,25 +57,33 @@ Not yet: threads and atomics, exceptions, WASI, a `WASM` command.
 | `src/winst.c`, `src/wmem.c` | instances; memory and tables |
 | `src/wexec.c` | the interpreter |
 | `src/w64.c`, `src/wfloat.c` | arithmetic |
+| `src/wasi.c`, `src/wcode.c`, `src/wmain.c` | WASI; code pages; the `WASM` command |
+| `examples/` | programs in C, and compiled |
+| `cms/` | preparing and sending the sources |
 | `tests/` | the runner of the official tests |
 
 ## Tests
 
 ```
 wast2json file.wast -o DIR/file/file.json      # wabt 1.0.34, one directory each
-gcc -O2 -Isrc -o /tmp/wspec src/*.c tests/wspec.c
+gcc -O2 -Isrc -o /tmp/wspec $(ls src/*.c | grep -v wmain) tests/wspec.c
 tests/runspec.sh DIR
 ```
 
-On CMS (the sources go through the card reader, port 3505, `cms/send.py`):
+On CMS (everything goes through the card reader, port 3505, which must be
+`sockdev ebcdic`: `cms/send.py`, with `-b` for a `.wasm`):
 
 ```
 python3 cms/cards.py OUT src/*.c tests/wspec.c     # self-contained sources
 python3 tests/spec2txt.py -c file.json             # scripts as cards
 
-GCC W64 (CSECT CMS PARM O1                         # and the other seven
+GCC W64 (CSECT CMS PARM O1                         # and the others
 GLOBAL TXTLIB GCCRES
 LOAD WSPEC W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC
 GENMOD WSPEC
 WSPEC I32 SCRIPT A
+
+LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WASI
+GENMOD WASM
+WASM HOLA
 ```

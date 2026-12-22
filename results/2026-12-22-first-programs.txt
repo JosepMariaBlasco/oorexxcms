@@ -1,0 +1,21 @@
+VM/370 Community Edition V1R1.2, Hercules 3.13. Programs in C, clang 18 to WebAssembly
+
+wasm
+WSM001E No module specified
+Ready(00024); T=0.01/0.01 18:33:33
+wasm patata
+WSM002E patata WASM not found
+Ready(00028); T=0.01/0.01 18:33:33
+wasm hola uno dos
+Hola, Sam. ¿Qué tal? Esto es WebAssembly.
+  1: uno
+  2: dos
+0.1 + 0.2 = 0.30000000000000004
+Ready; T=0.11/0.12 18:33:34
+wasm primos
+2 3 5 7 11 13 17 19 23 29 31 37 41 43 47 53 59 61 67 71 73 79 83 89 97
+25 primos hasta 100
+Ready; T=0.13/0.13 18:33:35
+wasm primos 100000
+9592 primos hasta 100000
+Ready; T=2.39/2.39 18:33:38

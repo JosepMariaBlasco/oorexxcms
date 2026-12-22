@@ -1,0 +1,67 @@
+/* WASM/CMS: the WASM command. WASM name [arguments] runs NAME WASM */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "wasm.h"
+static u32 leb(u8 *p, u32 *i, u32 n)
+{
+    u32 v = 0; int s = 0;
+    while (*i < n) {
+        v |= (u32)(p[*i] & 127) << s; s += 7;
+        if (!(p[(*i)++] & 128) || s > 28) break;
+    }
+    return v;
+}
+/* the true length: a file of cards ends with a filling of zeros or
+   blanks, and no section has the number 0 and nothing inside */
+static u32 truel(u8 *p, u32 n)
+{
+    u32 i = 8, k, at;
+    while (i < n) {
+        at = i++; k = leb(p, &i, n);
+        if ((!p[at] && !k) || p[at] > 13 || k > n - i) return at;
+        i += k;
+    }
+    return n;
+}
+static u8 *slurp(char *name, u32 *len)
+{
+    FILE *f; u8 *p; u32 c = 65536, n = 0, g; char b[80];
+    f = 0;
+    if (toloc(0x41) != 0x41) {           /* CMS */
+        sprintf(b, "%.8s WASM A", name); f = fopen(b, "rb");
+        if (!f) { sprintf(b, "%.8s WASM *", name); f = fopen(b, "rb"); }
+    } else f = fopen(name, "rb");
+    if (!f) return 0;
+    p = (u8 *)malloc(c);
+    while (p && (g = (u32)fread(p + n, 1, c - n, f)) > 0) {
+        n += g;
+        if (n == c) { c += c < 1048576u ? c : 524288u;
+                      p = (u8 *)realloc(p, c); }
+    }
+    fclose(f); *len = n; return p;
+}
+int main(int argc, char **argv)
+{
+    u8 *p; u32 n; Mod *m; Inst *in; Thr *t; int rc; Ext x; u32 i;
+    if (argc < 2) {
+        printf("WSM001E No module specified\n"); return 24;
+    }
+    p = slurp(argv[1], &n);
+    if (!p) { printf("WSM002E %s WASM not found\n", argv[1]); return 28; }
+    m = wload(p, truel(p, n), 0);
+    if (!m) { printf("WSM003E Not a valid module: %s\n", werr); return 32; }
+    wargc = argc - 1; wargv = argv + 1;
+    t = wthr(65536u, 4000);
+    in = winst(m, wasires, t, &rc);
+    if (!in) { printf("WSM004E %s\n", werr); return 36; }
+    for (i = 0; i < m->nex; i++)
+        if (sameas(m->ex[i].nam.s, m->ex[i].nam.n, "_start")) break;
+    if (i == m->nex || m->ex[i].kind != K_FUN) {
+        printf("WSM005E The module has no _start\n"); return 36;
+    }
+    wexport(in, m->ex[i].nam.s, m->ex[i].nam.n, &x);
+    rc = wcall(t, x.f, 0, 0);
+    if (rc == R_TRAP) { printf("WSM006E Trap: %s\n", t->msg); return 40; }
+    return wexit;
+}
