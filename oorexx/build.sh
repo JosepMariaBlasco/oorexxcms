@@ -8,6 +8,7 @@ S=$W/wasi-sdk-34.0-x86_64-linux; T=$W/wasmtime-v40.0.0-x86_64-linux
 [ -d "$S" ] || curl -sSLf https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz | tar xz
 [ -d "$T" ] || curl -sSLf https://github.com/bytecodealliance/wasmtime/releases/download/v40.0.0/wasmtime-v40.0.0-x86_64-linux.tar.xz | tar xJ
 if [ ! -d oorexx ]; then
+  rm -rf oorexx.tmp      # of a download that was cut
   svn export -q -r $REV https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp
   (cd oorexx.tmp && cat "$H"/*.patch | patch -p1 -s); mv oorexx.tmp oorexx
 fi
