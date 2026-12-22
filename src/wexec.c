@@ -32,9 +32,16 @@ static void ss32(u8 *m, u32 a, u32 v)
 #define X8(v) ((u32)(int)((v) ^ 0x80u) - 0x80u)
 #define X16(v) ((u32)(int)((v) ^ 0x8000u) - 0x8000u)
 #define TRAP(s) { t->msg = s; goto trap; }
-/* the address: N bytes at the cell P plus the immediate */
-#define EA(p, n) { b = U2(pc); pc += 2; a = (p) + b; \
+/* the address: N bytes at A plus the immediate */
+#define EA(p, n) { b = U2(pc); pc += 2; EA1(p, n) }
+#define EA1(p, n) { a = (p) + b; \
     if (a < b || ms < n || a > ms - n) { c = n; goto touch; } }
+/* the operand K of a frequent instruction, and its address */
+#define A(k) ((cell *)((u8 *)fp + pc[k]))
+#define V(k) (*A(k))
+#define KC(k) ((u32)(int)(short)pc[k])
+#define JUMP(k) pc = (u16 *)((u8 *)(pc + (k)) + (int)U2(pc + (k)))
+#define N(k) { pc += (k); break; }
 #define SGNX(v) ((v) & 0x80000000u ? 0xFFFFFFFFu : 0)
 #define GW(x, k) { x.h = sp[k]; x.l = sp[(k) + 1]; }
 #define PW(k, x) { sp[k] = x.h; sp[(k) + 1] = x.l; }
@@ -53,116 +60,166 @@ static char TSTK[] = "call stack exhausted";
 
 int wrun(Thr *t, int base)
 {
-    u16 *pc; cell *sp, *fp; Frame *fr; Fn *f, *fn; Inst *in; u8 *mb;
+    u16 *pc, *ip; cell *sp, *fp; Frame *fr; Fn *f, *fn; Inst *in; u8 *mb;
     u32 ms, a, b, c; int i, op; W x, y, z; Tab *tb, *tc; Mem *m;
     cell *q, *r; Glo **gl; Try *tr; Cat *k; Exn *e;
+#ifdef WFAST
+    Fst s;
+#endif
 
 frame:
     fr = t->fr + t->nf - 1; f = fr->f; in = f->in; fp = fr->fp;
-    pc = fr->pc; sp = t->sp; RMEM RGLO
+    pc = fr->pc; RMEM RGLO
 loop:
-    for (;;) switch (op = *pc++) {
-    case O_TRAP: TRAP("unreachable")
-    case O_BR: pc = f->code + U2(pc); break;
+    for (;;) {
+#ifdef WFAST
+    if (ms >= 8) {                       /* all it can; then, one here */
+        s.pc = pc; s.fp = fp; s.mb = mb; s.ms8 = ms - 8; s.lim = t->lim;
+        s.fr = fr; s.frb = t->fr + base; s.frl = t->fr + t->maxf - 1;
+        s.in = in; s.fn = in->fn; s.gl = gl; s.ty = in->m->ty;
+        if (in->m->ntb) { s.tbe = in->tb[0]->e; s.tbn = in->tb[0]->n; }
+        else s.tbn = 0;
+        s.fst = fstore - 1; s.quant = t->quant;
+        wfast(&s);
+        pc = s.pc; fp = s.fp; fr = s.fr; f = fr->f; t->quant = s.quant;
+        t->nf = (int)(fr - t->fr) + 1;
+    }
+#endif
+    ip = pc; op = (int)OPOF(*pc);
+    if (op > 255) switch (op) {
+    case O_MOV: V(1) = V(2); N(3)
+    case O_MOV2: q = A(1); r = A(2); q[0] = r[0]; q[1] = r[1]; N(3)
+    case O_C16: V(1) = KC(2); N(3)
+    case O_C32: V(1) = U2(pc + 2); N(4)
+    case O_C64: q = A(1); q[0] = U2(pc + 2); q[1] = U2(pc + 4); N(6)
+    case O_BR: JUMP(1); break;
+    case O_BRN: if (V(1)) JUMP(2); else pc += 4; break;
+    case O_BRZ: if (V(1)) pc += 4; else JUMP(2); break;
     case O_BRU:
-        a = pc[0]; b = pc[1]; q = sp - a - b; r = sp - a;
-        for (; a; a--) *q++ = *r++;
-        sp = q; pc = f->code + U2(pc + 2); break;
-    case O_BRZ:
-        if (*--sp) pc += 2; else pc = f->code + U2(pc); break;
-    case O_BRNZ:
-        if (*--sp) pc = f->code + U2(pc); else pc += 2; break;
+        for (a = pc[1], q = A(2), r = A(3); a; a--) *q++ = *r++;
+        JUMP(4); break;
     case O_BRTAB:
-        a = *--sp; b = U2(pc); if (a > b) a = b;
-        pc += 2 + a * 4;
-        a = pc[0]; b = pc[1]; c = U2(pc + 2);
-        if (c == BRRET) goto ret;
-        if (b) {
-            q = sp - a - b; r = sp - a;
-            for (; a; a--) *q++ = *r++;
-            sp = q;
-        }
-        pc = f->code + c; break;
-    case O_RET:
-    ret:
-        a = f->ty->rc; r = sp - a; q = fp;
+        a = V(1); b = U2(pc + 2); if (a > b) a = b;
+        pc += 4 + a * 5;
+        a = pc[0]; r = A(2); q = U2(pc + 3) == BRRET ? fp : A(1);
         for (; a; a--) *q++ = *r++;
-        t->sp = q;
+        if (U2(pc + 3) == BRRET) goto ret;
+        JUMP(3); break;
+    case O_RET1: *fp = V(1); goto ret;
+    case O_RETN:
+        for (a = pc[2], r = A(1), q = fp; a; a--) *q++ = *r++;
+    case O_RET0:
+    ret:
+        t->sp = fp;
         if (--t->nf == base) return R_OK;
-        goto frame;
+        fr--; f = fr->f; fp = fr->fp; pc = fr->pc;
+        if (f->in != in) { in = f->in; RMEM RGLO }
+        break;
     case O_CALL:
-        fn = in->fn[U2(pc)]; pc += 2;
+        fn = in->fn[U2(pc + 1)]; q = A(3); pc += 4;
     call:
         if (fn->host) {
-            fr->pc = pc; t->sp = sp; q = sp - fn->ty->pc;
+            fr->pc = pc; t->sp = q + fn->ty->pc;
             i = fn->host(t, fn, q);
             if (i == R_THROW) goto raise;
-            if (i == R_BLOCK) t->sp = q + fn->ty->rc;
             if (i) return i;
-            sp = q + fn->ty->rc; RMEM
+            RMEM
             fr = t->fr + t->nf - 1;
             break;
         }
         if (!fn->code && !wcomp(fn->in->m, fn->ix, fn)) TRAP(werr)
-        q = sp - fn->ty->pc;
         if (t->nf == t->maxf || t->lim - q < fn->nloc + fn->maxst)
             TRAP(TSTK)
         fr->pc = pc; fr++; t->nf++;
-        fr->f = f = fn; fr->fp = fp = q; q += fn->nloc;
-        while (sp < q) *sp++ = 0;
+        fr->f = f = fn; fr->fp = fp = q;
+        for (q = fp + fn->ty->pc, r = fp + fn->nloc; q < r; ) *q++ = 0;
         pc = f->code;
         if (f->in != in) { in = f->in; RMEM RGLO }
         break;
-    case O_CALLI:
-        a = *--sp; tb = in->tb[pc[2]];
+    case O_CALLI: case O_RCALI:
+        a = V(5); tb = in->tb[pc[3]];
         if (a >= tb->n) TRAP("undefined element")
         a = tb->e[a]; if (!a) TRAP("uninitialized element")
         fn = fstore[a - 1];
-        if (!tmatch(fn->ty, in->m->ty + U2(pc)))
+        if (!tmatch(fn->ty, in->m->ty + U2(pc + 1)))
             TRAP("indirect call type mismatch")
-        pc += 3; goto call;
-    case O_RCALL: fn = in->fn[U2(pc)]; goto rcall;
-    case O_RCALI:
-        a = *--sp; tb = in->tb[pc[2]];
-        if (a >= tb->n) TRAP("undefined element")
-        a = tb->e[a]; if (!a) TRAP("uninitialized element")
-        fn = fstore[a - 1];
-        if (!tmatch(fn->ty, in->m->ty + U2(pc)))
-            TRAP("indirect call type mismatch")
+        q = A(4); pc += 6;
+        if (op == O_CALLI) goto call;
+        goto rcall;
+    case O_RCALL:
+        fn = in->fn[U2(pc + 1)]; q = A(4); pc += 6;
     rcall:                               /* in place of this frame */
-        q = sp - fn->ty->pc;
         if (fn->host) {
-            fr->pc = pc; t->sp = sp; i = fn->host(t, fn, q);
+            fr->pc = pc; t->sp = q + fn->ty->pc; i = fn->host(t, fn, q);
             if (i == R_THROW) goto raise;
             if (i == R_BLOCK) TRAP("cannot wait in a tail call")
             if (i) return i;
-            sp = q + fn->ty->rc; goto ret;
+            for (r = fp, i = fn->ty->rc; i; i--) *r++ = *q++;
+            RMEM goto ret;
         }
         if (!fn->code && !wcomp(fn->in->m, fn->ix, fn)) TRAP(werr)
         if (t->lim - fp < fn->nloc + fn->maxst + fn->ty->pc) TRAP(TSTK)
-        for (sp = fp, i = fn->ty->pc; i; i--) *sp++ = *q++;
-        fr->f = fn; fr->pc = fn->code;
-        while (sp < fp + fn->nloc) *sp++ = 0;
-        t->sp = sp; goto frame;
-    case O_DROP: sp -= *pc++; break;
-    case O_SEL1: sp -= 2; if (!sp[1]) sp[-1] = sp[0]; break;
+        for (r = fp, i = fn->ty->pc; i; i--) *r++ = *q++;
+        while (r < fp + fn->nloc) *r++ = 0;
+        fr->f = fn; fr->pc = fn->code; goto frame;
+    case O_SEL1: a = V(4) ? V(2) : V(3); V(1) = a; N(5)
     case O_SEL2:
-        sp -= 3; if (!sp[2]) { sp[-2] = sp[0]; sp[-1] = sp[1]; } break;
-    case O_LG1: *sp++ = fp[*pc++]; break;
-    case O_LG2: q = fp + *pc++; sp[0] = q[0]; sp[1] = q[1]; sp += 2; break;
-    case O_LS1: fp[*pc++] = *--sp; break;
-    case O_LS2: q = fp + *pc++; sp -= 2; q[0] = sp[0]; q[1] = sp[1]; break;
-    case O_LT1: fp[*pc++] = X; break;
-    case O_LT2: q = fp + *pc++; q[0] = sp[-2]; q[1] = X; break;
-    case O_GG1: *sp++ = gl[*pc++]->v[0]; break;
-    case O_GG2: q = gl[*pc++]->v; sp[0] = q[0]; sp[1] = q[1];
-                sp += 2; break;
-    case O_GS1: gl[*pc++]->v[0] = *--sp; break;
-    case O_GS2: q = gl[*pc++]->v; sp -= 2; q[0] = sp[0]; q[1] = sp[1];
-                break;
-    case O_C16: *sp++ = (u32)(int)(short)*pc++; break;
-    case O_C32: *sp++ = U2(pc); pc += 2; break;
-    case O_C64: sp[0] = U2(pc); sp[1] = U2(pc + 2); sp += 2; pc += 4; break;
+        r = V(4) ? A(2) : A(3); a = r[0]; b = r[1];
+        q = A(1); q[0] = a; q[1] = b; N(5)
+    case O_GG1: V(1) = gl[pc[2]]->v[0]; N(3)
+    case O_GG2: q = A(1); r = gl[pc[2]]->v; q[0] = r[0]; q[1] = r[1]; N(3)
+    case O_GS1: gl[pc[2]]->v[0] = V(1); N(3)
+    case O_GS2: r = A(1); q = gl[pc[2]]->v; q[0] = r[0]; q[1] = r[1]; N(3)
+    case O_LOOP:
+        pc++; if (--t->quant > 0) break;
+        fr->pc = pc; t->sp = fp + f->nloc + f->maxst; return R_YIELD;
+
+    case O_LDA: b = 0; EA1(U2(pc + 2), 4) V(1) = G32(a); N(4)
+    case O_STA: b = 0; EA1(U2(pc + 2), 4) b = V(1); P32(a, b); N(4)
+    case O_MOVV: a = V(2); b = V(3); q = A(1); q[0] = a; q[1] = b; N(4)
+#define LD(n, w) case O_LD + n - 0x28: b = pc[3]; EA1(V(2), w)
+    LD(0x28, 4) V(1) = G32(a); N(4)
+    LD(0x29, 8) q = A(1); q[0] = G32(a + 4); q[1] = G32(a); N(4)
+    LD(0x2C, 1) b = G8(a); V(1) = X8(b); N(4)
+    LD(0x2D, 1) V(1) = G8(a); N(4)
+    LD(0x2E, 2) b = G16(a); V(1) = X16(b); N(4)
+    LD(0x2F, 2) V(1) = G16(a); N(4)
+#define ST(n, w) case O_ST + n - 0x36: b = pc[3]; EA1(V(1), w)
+    ST(0x36, 4) b = V(2); P32(a, b); N(4)
+    ST(0x37, 8) r = A(2); P32(a, r[1]); P32(a + 4, r[0]); N(4)
+    ST(0x3A, 1) P8(a, V(2)); N(4)
+    ST(0x3B, 2) b = V(2); P16(a, b); N(4)
+
+#define BIN(k, e) case O_BRR + k: a = V(2); b = V(3); V(1) = (e); N(4) \
+    case O_BRC + k: a = V(2); b = KC(3); V(1) = (e); N(4)
+#define CMP(k, e) BIN(k, e) \
+    case O_JRR + k: a = V(1); b = V(2); if (e) JUMP(3); else pc += 5; \
+        break; \
+    case O_JRC + k: a = V(1); b = KC(2); if (e) JUMP(3); else pc += 5; \
+        break;
+    CMP(0, a == b)
+    CMP(1, a != b)
+    CMP(2, SI(a) < SI(b))
+    CMP(3, a < b)
+    CMP(4, SI(a) > SI(b))
+    CMP(5, a > b)
+    CMP(6, SI(a) <= SI(b))
+    CMP(7, a <= b)
+    CMP(8, SI(a) >= SI(b))
+    CMP(9, a >= b)
+    BIN(10, a + b)
+    BIN(11, a - b)
+    BIN(12, a * b)
+    BIN(13, a & b)
+    BIN(14, a | b)
+    BIN(15, a ^ b)
+    BIN(16, a << (b & 31))
+    BIN(17, (u32)(SI(a) >> (b & 31)))
+    BIN(18, a >> (b & 31))
+    default: TRAP("internal error: unknown code")
+    }
+    else { sp = A(1); pc += 2; switch (op) {
+    case O_TRAP: TRAP("unreachable")
     case O_TGET: tb = in->tb[*pc++]; if (X >= tb->n) TRAP(TTAB)
                  X = tb->e[X]; break;
     case O_TSET: tb = in->tb[*pc++]; sp -= 2; if (Y >= tb->n) TRAP(TTAB)
@@ -194,17 +251,7 @@ loop:
     case 0x3D: sp -= 3; EA(sp[0], 2) P16(a, sp[2]); break;
     case 0x3E: sp -= 3; EA(sp[0], 4) P32(a, sp[2]); break;
 
-    case 0x45: X = !X; break;
-    case 0x46: B32(X == Y)
-    case 0x47: B32(X != Y)
-    case 0x48: B32(SI(X) < SI(Y))
-    case 0x49: B32(X < Y)
-    case 0x4A: B32(SI(X) > SI(Y))
-    case 0x4B: B32(X > Y)
-    case 0x4C: B32(SI(X) <= SI(Y))
-    case 0x4D: B32(X <= Y)
-    case 0x4E: B32(SI(X) >= SI(Y))
-    case 0x4F: B32(X >= Y)
+
     case 0x50: sp--; X = !(X | Y); break;
 #define C64(e) { sp -= 3; X = (e); break; }
 /* now a = sp[-1],sp[0]; b = sp[1],sp[2] */
@@ -240,9 +287,6 @@ loop:
     case 0x67: X = (u32)clz32(X); break;
     case 0x68: X = (u32)ctz32(X); break;
     case 0x69: X = (u32)pop32(X); break;
-    case 0x6A: B32(X + Y)
-    case 0x6B: B32(X - Y)
-    case 0x6C: B32(X * Y)
     case 0x6D: sp--; if (!Y) TRAP(TDIV)
                if (Y == 0xFFFFFFFFu) {
                    if (X == 0x80000000u) TRAP(TOVF)
@@ -253,12 +297,6 @@ loop:
     case 0x6F: sp--; if (!Y) TRAP(TDIV)
                X = Y == 0xFFFFFFFFu ? 0 : (u32)(SI(X) % SI(Y)); break;
     case 0x70: sp--; if (!Y) TRAP(TDIV) X = X % Y; break;
-    case 0x71: B32(X & Y)
-    case 0x72: B32(X | Y)
-    case 0x73: B32(X ^ Y)
-    case 0x74: B32(X << (Y & 31))
-    case 0x75: B32((u32)(SI(X) >> (Y & 31)))
-    case 0x76: B32(X >> (Y & 31))
     case 0x77: sp--; i = Y & 31; if (i) X = X << i | X >> (32 - i); break;
     case 0x78: sp--; i = Y & 31; if (i) X = X >> i | X << (32 - i); break;
     case 0x79: X = sp[-2] ? (u32)clz32(sp[-2]) : 32 + (u32)clz32(X);
@@ -415,14 +453,11 @@ loop:
         if (sp[0] > tb->n || sp[2] > tb->n - sp[0]) TRAP(TTAB)
         for (a = sp[0], b = sp[2]; b; b--) tb->e[a++] = sp[1];
         break;
-    case O_LOOP:
-        if (--t->quant > 0) break;
-        fr->pc = pc; t->sp = sp; return R_YIELD;
     case O_ATOM:
         fr->pc = pc + 3; t->sp = sp;
         i = watom(t, in->mm[0], *pc, U2(pc + 1), &t->sp);
         if (i) return i;
-        sp = t->sp; pc += 3; RMEM break;
+        pc += 3; RMEM break;
     case O_THROW:
         fn = 0; b = U2(pc); pc += 2; sp -= in->tg[b]->ty->pc;
         t->sp = sp; t->exn = exnew(in->tg[b], sp);
@@ -451,13 +486,12 @@ loop:
         }
         t->msg = "uncaught exception"; return R_THROW;
     default: TRAP("internal error: unknown code")
+    } }
     }
 touch:                                   /* does it exist, but not yet? */
     if (a >= b && INMEM(in->mm[0], a, c)) {
         if (!mneed(in->mm[0], a + c)) goto nomem;
-        RMEM pc -= 3;                    /* and again */
-        if (op >= 0x36) sp += op == 0x36 || op == 0x3A || op == 0x3B
-                              ? 2 : 3;
+        RMEM pc = ip;                    /* and again */
         goto loop;
     }
 oob:
@@ -465,7 +499,7 @@ oob:
 nomem:
     t->msg = "out of storage";
 trap:
-    fr->pc = pc; t->sp = sp;
+    fr->pc = pc; t->sp = fp + f->nloc + f->maxst;
     return R_TRAP;
 }
 int wenter(Thr *t, Fn *f, cell *a)

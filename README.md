@@ -91,6 +91,14 @@ In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
   most eight characters.
 - **Validation and translation at once** (`src/wcomp.c`): each function becomes
   internal code in units of 16 bits, the first time it is called.
+- **Registers, not a stack:** the translator knows where in the frame each value is, so
+  `local.get`, `local.get`, `i32.add`, `local.set` is one instruction with three places, and
+  a comparison and its jump are one too (`src/wops.h`). Half the instructions. A frame has
+  up to 8,190 cells: a bigger function is refused.
+- **The frequent ones, in assembler on CMS** (`cms/wfast.asm`): GCC 3.2.3 keeps the program
+  counter in storage. `wexec.c` does all of them too, and is the reference: WFAST leaves to it,
+  with nothing done, whatever is not usual. It knows the layout of `Fst`, `Fn`, `Frame`,
+  `Type` and `Glo` (`src/wasm.h`): change them together.
 - **WebAssembly calls never use the C stack** (`src/wexec.c`): all the state of a
   thread is in a structure of its own.
 - **Pseudo-threads** (`src/wsched.c`): each thread runs a number of loops, and then the
@@ -116,7 +124,7 @@ In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
 | `src/wcode.c`, `src/wmain.c` | code pages; the `WASM` command |
 | `examples/` | programs in C, and compiled |
 | `oorexx/` | compiling ooRexx for it |
-| `cms/` | preparing and sending the sources |
+| `cms/` | preparing and sending the sources; `wfast.asm`, the assembler |
 | `tests/` | the runner of the official tests |
 
 ## Tests
@@ -125,6 +133,7 @@ In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
 tests/prepare.sh TESTSUITE OUT                     # the official ones, to JSON
 gcc -O2 -Isrc -o /tmp/wspec $(ls src/*.c | grep -v wmain) tests/wspec.c
 tests/runspec.sh OUT/js                            # and OUT/eh, OUT/thr, OUT/tail
+tests/fuzz.py SEED > x.wat; wat2wasm x.wat         # for WFAST: the same on CMS and Linux?
 ```
 
 `cms/build.sh` compiles everything inside VM/370 and runs the examples. By hand:
@@ -136,13 +145,14 @@ On CMS (everything goes through the card reader, port 3505, which must be
 python3 cms/cards.py OUT src/*.c tests/wspec.c     # self-contained sources
 python3 tests/spec2txt.py -c file.json             # scripts as cards
 
-GCC W64 (CSECT CMS PARM O1                         # and the others
+GCC W64 (CSECT CMS PARM O2                         # and the others
+ASMAHL WFAST                                       # cms/wfast.asm, as WFAST ASSEMBLE
 GLOBAL TXTLIB GCCRES
-LOAD WSPEC W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WCMD WASI
+LOAD WSPEC W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WCMD WASI WFAST
 GENMOD WSPEC
 WSPEC I32 SCRIPT A
 
-LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WCMD WASI (ORIGIN 200000
+LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WCMD WASI WFAST (ORIGIN 200000
 GENMOD WASM
 WASM HOLA
 ```
@@ -156,12 +166,13 @@ of 256 KB, and `CMS` in `PARSE SOURCE`); and two patches: `address-cp.patch`, on
 `cms/send.py -b` and `READCARD`:
 
 ```
-WASM TRIM REXX.IMG 1387252                         (the length of rexx.img)
+WASM TRIM REXX.IMG 1387260                         (the length of rexx.img: it varies)
 WASM REXX HOLA.REX
 ```
 
-REXXCPS, 10 x 30, on the same Hercules: 5,044 clauses per second; bREXX, native, between
-20,606 and 25,346.
+REXXCPS, 10 x 30, on Hercules: about 21,000 clauses per second (5,000 in the first version).
+bREXX, native, about 61,000 by CPU time; it says half, because its clock runs at twice the
+speed: `results/2026-12-22-speed.txt`.
 
 Programs to try, in `tests/oorexx/`; what they give, in `results/2026-12-22-oorexx.txt`.
 

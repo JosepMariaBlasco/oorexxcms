@@ -42,7 +42,8 @@ typedef struct { u32 from, to; int hc, n; Cat *c; } Try;
 struct Fn {
     Type *ty; Inst *in; u32 ix; u16 *code; u32 ncode;
     int nloc, maxst, ntr; Try *tr; Host host; void *ud; u32 id;
-};
+    int fsb, zo, zb;                     /* bytes: the frame; locals to */
+};                                       /* clear, from, and how many - 1 */
 /* SIZE is what the program sees; HAVE, what really exists: storage is
    asked for when it is touched, because in CMS there is no paging of
    what was never used that saves us from the 16 MB */
@@ -97,6 +98,29 @@ struct Thr {
     Inst *root; Glo **gl; Thr *next; u32 tid;
     int waits; Mem *wm; u32 wa; W until; cell *wr;
 };
+
+/* CMS: the state for WFAST ASSEMBLE, which knows the distances of this,
+   Fn, Frame, Type and Glo */
+#if ('A' & 255) == 0xC1
+#define WFAST
+typedef struct {
+    u16 *pc; cell *fp; u8 *mb; u32 ms8; Frame *fr, *frb, *frl; cell *lim;
+    Inst *in; Fn **fn; Glo **gl; Type *ty; u32 *tbe, tbn; Fn **fst;
+    int quant; void *save;
+} Fst;
+int wfast(Fst *x);
+/* in the code, an instruction is where WFAST has it: at V, with its
+   number times 4 just before, or, those it has not, in a row at OUT */
+typedef struct { u8 *at; u32 out; u16 op[1]; } Ftab;
+Ftab *wftab(void);
+extern Ftab *wft;
+#define OPIN(n) wft->op[n]
+#define OPOF(v) ((u32)(v) - wft->out < 1640u ? \
+    ((u32)(v) - wft->out) >> 2 : (u32)*(u16 *)(wft->at + (v) - 2) >> 2)
+#else
+#define OPIN(n) ((n) * 4)
+#define OPOF(v) ((v) >> 2)
+#endif
 
 /* what an import resolves to */
 typedef struct { int kind; Fn *f; Tab *t; Mem *m; Glo *g; Tag *e; } Ext;

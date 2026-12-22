@@ -14,6 +14,9 @@ works on it; there is no chain of its own.
   macros of `wexec.c`: bytes are not where they seem (`BX`).
 - Running out of storage in CMS does not return an error: it kills the program.
 - WebAssembly calls never use the C stack.
+- `cms/wfast.asm` has the frequent instructions again, in assembler, with the distances of the
+  structures of `wasm.h` and the numbers of `wops.h`: change them together. Linux does not run
+  it: test on CMS (`tests/fuzz.py`, and the official tests with `spec2txt.py -c`).
 
 ## Before a commit
 
@@ -24,7 +27,6 @@ matter to CMS. Expected: 27,289 good in `js`; in the others only the 9 failures 
 
 ## Next
 
-Speed (a loop of 100,000 and 5,000 strings: 53 s of CPU under Hercules);
 `fd_readdir`; Error 11 instead of a trap (`orxWasmNativeStackLow`); commands that need OS storage. Look for prior art
 (the lists of VM/370 and Hercules) before announcing anything as the first.
 

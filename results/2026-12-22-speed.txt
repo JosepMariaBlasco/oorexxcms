@@ -1,0 +1,33 @@
+Speed, 22 December 2026. VM/370 CE V1R1.2, Hercules 3.13, all on the same machine.
+REXXCPS 2.2, 10 measures of 30 iterations, tests/oorexx/cps.rex; two runs each.
+
+  ooRexx 5.3.0 (r14248) on WASM/CMS              clauses per second     CPU, s
+  before (56b28b1, GCC -O1)                         5,407   4,849    57.6  63.8
+  only wexec.c with -O2                             6,057   5,064    50.7  60.3
+  code of registers (C, -O2)                        7,520   6,688    42.1  47.2
+  and WFAST ASSEMBLE                               16,729  19,288    19.0  17.7
+  and threaded by address, more instructions       20,674  20,381    14.5  15.7
+  the same, everything compiled again (cms/build)  21,547  20,660    15.1  15.7
+
+Other programs, CPU seconds                before    now
+  wasm primos 100000                         0.94   0.15
+  wasm rexx hola.rex (the start of ooRexx)   1.45   0.85 to 0.92
+  wasm rexx carga.rex                       43.8   11.1
+
+On Linux x86-64 (only the code of registers counts): from 312,100-336,309 to
+406,495-408,159 clauses per second.
+
+bREXX 1.0.1, native: its REXXCPS says 22,169, 24,898, 29,596 and (10 x 100) 29,937, but ITS
+CLOCK RUNS AT TWICE THE SPEED: TIME('E') gives 4.44 s and TIME('R') 5.48 s where CP's
+QUERY TIME gives 2 to 3 (tests/oorexx/crono.exec). By CPU, 10 x 100 is a million clauses in
+16.4 s: about 61,000 per second. So ooRexx on WASM/CMS is at about a third of it. The
+comparison in 2026-12-22-oorexx.txt has the same error. ooRexx's own clock is right
+(300,000 clauses, 22,000 per second, 13.8 s of CPU).
+
+What REXXCPS (2 x 10) executes: 19.9 million instructions of WebAssembly's stack machine;
+9.6 million of ours.
+
+Official tests, with WFAST, on CMS: 28,088 good, and the 9 that do not apply (97 scripts;
+everything -O2 except w64, wfloat, wcode and wfile, -O1). The same on Linux x86-64
+(sanitizers) and emulated s390x. tests/fuzz.py, seeds 1 to 8: the same on CMS, on Linux,
+with the interpreter before this change, and with Wasmtime 40.

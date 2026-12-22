@@ -1,0 +1,10 @@
+/* rexx */
+'CP QUERY TIME'
+call time 'R'
+do i=1 to 600000; a=i; end
+say 'elapsed' time('E')
+'CP QUERY TIME'
+call time 'R'
+do i=1 to 600000; a=i; end
+say 'reset' time('R')
+'CP QUERY TIME'
