@@ -7,7 +7,7 @@
 typedef struct { u8 *s; int n; Inst *in; } Nam;
 static Nam nam[400], reg[400]; static int nnam, nreg;
 static Inst *cur; static Thr *th;
-static char line[70000], *tok; static int lno, good, badn, verb = 20;
+static char line[300000], *tok; static int lno, good, badn, verb = 20;
 static char *dir = "";
 static Type stt[7]; static Fn *sfn[7]; static Glo sgl[4];
 static Tab *stb; static Mem *smm;
@@ -80,9 +80,22 @@ static int res(Imp *p, Ext *x)
             p->mod.n)) return wexport(reg[i].in, p->nam.s, p->nam.n, x);
     return 0;
 }
-static u8 *slurp(char *n, u32 *len)
+/* a line; one that ends in a backslash goes on in the next */
+static int getln(FILE *f)
+{
+    char *p = line, *e; int any = 0;
+    while (fgets(p, (int)(line + sizeof line - p), f)) {
+        any = 1; e = p + strlen(p);
+        while (e > p && (e[-1] == '\n' || e[-1] == ' ')) *--e = 0;
+        if (e == p || e[-1] != '\\') break;
+        p = e - 1; *p = 0;
+    }
+    return any;
+}
+static u8 *slurp(char *n, u32 *len)      /* a file, or # and hex */
 {
     char b[300]; FILE *f; u8 *p; u32 k = 0, c = 65536, g;
+    if (*n == '#') { int i; p = hex(n + 1, &i); *len = i; return p; }
     sprintf(b, "%s%s", dir, n);
     f = fopen(b, "rb");
     if (!f) { printf("cannot open %s\n", b); exit(16); }
@@ -151,13 +164,14 @@ int main(int argc, char **argv)
 {
     FILE *f; u32 n; u8 *p; Mod *m; Inst *in; int rc, k, i; char *s, *q;
     Ext x; static cell a[4000], r[4000]; cell *c;
+    static char fn[300];
     if (argc < 2) return 16;
-    if (argc > 2) dir = argv[2];
-    f = fopen(argv[1], "r"); if (!f) { printf("no script\n"); return 16; }
+    strcpy(fn, argv[1]);
+    if (argc > 3) sprintf(fn, "%s %s %s", argv[1], argv[2], argv[3]);
+    else if (argc > 2) dir = argv[2];    /* CMS: name type mode */
+    f = fopen(fn, "r"); if (!f) { printf("no script\n"); return 16; }
     th = wthr(200000u, 5000); spec();
-    while (fgets(line, sizeof line, f)) {
-        s = line + strlen(line);
-        while (s > line && (s[-1] == '\n' || s[-1] == ' ')) *--s = 0;
+    while (getln(f)) {
         tok = line; s = next(); if (!s) continue;
         switch (*s) {
         case 'L': lno = atoi(next()); break;
@@ -198,6 +212,6 @@ int main(int argc, char **argv)
             rc = wcall(th, x.f, a, r); check(rc, r); break;
         }
     }
-    printf("%s: %d good, %d bad\n", argv[1], good, badn);
+    printf("%s: %d good, %d bad\n", fn, good, badn);
     return badn ? 4 : 0;
 }
