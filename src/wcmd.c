@@ -97,7 +97,11 @@ static int tofile(char *s, int kind)
     }
     id[0] = 0; return rc;
 }
-static void stack(char *s) { CMSstackLine(s, CMS_STACKFIFO); }
+static void sput(char *s, int lifo)
+{ CMSstackLine(s, lifo ? CMS_STACKLIFO : CMS_STACKFIFO); }
+static int scount(void) { return CMSstackQuery(); }
+/* from the terminal, if there is none */
+static int sget(char *b) { return CMSconsoleRead(b); }
 #else                                    /* for the tests */
 static int cp(char *s, int fl)
 {
@@ -116,7 +120,22 @@ static int tofile(char *s, int kind)
     if (strncmp(s, "ECHO ", 5)) return cmscmd(s, kind);
     outto(s + 5, (u32)strlen(s + 5)); return 0;
 }
-static void stack(char *s) { printf("stacked: %s\n", s); }
+static char *stk[100]; static int nstk;
+static void sput(char *s, int lifo)
+{
+    int i = lifo ? 0 : nstk;
+    if (nstk == 100) return;
+    memmove(stk + i + 1, stk + i, (size_t)(nstk - i) * sizeof(char *));
+    stk[i] = (char *)malloc(strlen(s) + 1); strcpy(stk[i], s); nstk++;
+}
+static int scount(void) { return nstk; }
+static int sget(char *b)
+{
+    if (!nstk) return 0;
+    strcpy(b, stk[0]); free(stk[0]);
+    memmove(stk, stk + 1, (size_t)--nstk * sizeof(char *));
+    return (int)strlen(b);
+}
 #endif
 /* UTF-8 to a string of the system */
 static void tostr(char *d, u8 *s, u32 n)
@@ -130,11 +149,68 @@ static void tostr(char *d, u8 *s, u32 n)
     }
     *d = 0;
 }
+/* the same, for the stack, where CMS cuts at 130 and says nothing. 0,
+   or S_LONG, or S_CHAR: something that EBCDIC does not have */
+#define SMAX 130
+#define S_LONG 130
+#define S_CHAR 131
+static int toline(char *d, u8 *s, u32 n)
+{
+    u32 c, i = 0, k = 0;
+    while (i < n) {
+        c = s[i++];
+        if (!c) return S_CHAR;
+        if (c > 127) {
+            if ((c != 0xC2 && c != 0xC3) || i == n ||
+                (s[i] & 0xC0) != 0x80) return S_CHAR;
+            c = (c & 3) << 6 | (s[i++] & 63);
+        }
+        if (k == SMAX) return S_LONG;
+        d[k++] = (char)toloc((int)c);
+    }
+    d[k] = 0; return 0;
+}
+/* address, length, LIFO: 0 or an S_ code */
+static int stput(Thr *t, Fn *f, cell *a)
+{
+    Mem *m = t->fr[t->nf - 1].f->in->mm[0]; u8 b[SMAX * 2 + 1]; int e;
+    char l[SMAX + 1];
+    (void)f;
+    if (!INMEM(m, a[0], a[1])) {
+        t->msg = "WASM/CMS: address out of bounds"; return R_TRAP;
+    }
+    if (a[1] > SMAX * 2) { a[0] = S_LONG; return R_OK; }
+    mget(m, a[0], b, a[1]); e = toline(l, b, a[1]);
+    if (!e) sput(l, (int)a[2]);
+    a[0] = (u32)e; return R_OK;
+}
+static int stcnt(Thr *t, Fn *f, cell *a)
+{ (void)t; (void)f; a[0] = (u32)scount(); return R_OK; }
+/* the address of 512 bytes, wait: the length, or -1 */
+static int stget(Thr *t, Fn *f, cell *a)
+{
+    Mem *m = t->fr[t->nf - 1].f->in->mm[0]; char l[300]; u8 b[600];
+    int n, i, c; u32 k = 0;
+    (void)f;
+    if (!INMEM(m, a[0], 512)) {
+        t->msg = "WASM/CMS: address out of bounds"; return R_TRAP;
+    }
+    if (!scount() && !a[1]) { a[0] = (u32)-1; return R_OK; }
+    fflush(stdout); n = sget(l);
+    for (i = 0; i < n && i < 255; i++) {
+        c = toasc((u8)l[i]);
+        if (c < 128) b[k++] = (u8)c;
+        else { b[k++] = (u8)(0xC0 | c >> 6);
+               b[k++] = (u8)(0x80 | (c & 63)); }
+    }
+    mput(m, a[0], b, k); a[0] = k; return R_OK;
+}
 /* kind, command, its length, input, its length, flags: the RC */
 static int run(Thr *t, Fn *f, cell *a)
 {
     Mem *m = t->fr[t->nf - 1].f->in->mm[0]; int k, e, rc;
-    char s[CMAX + 1], l[256]; u8 b[CMAX]; u32 i, p, n; int fl = (int)a[5];
+    char s[CMAX + 1], l[SMAX + 1];
+    u8 b[CMAX], z[SMAX * 2 + 1]; u32 i, p, n; int fl = (int)a[5];
     char *q;
     (void)f;
     if (!INMEM(m, a[1], a[2]) || !INMEM(m, a[3], a[4])) {
@@ -156,11 +232,13 @@ static int run(Thr *t, Fn *f, cell *a)
     if (fl & F_IN) for (p = a[3], i = a[4]; i; ) {
         for (n = 0; n < i; n++) {
             mget(m, p + n, b, 1); if (b[0] == 10) break;
-            if (n < 255) l[n] = (char)b[0];
+            if (n <= SMAX * 2) z[n] = b[0];
         }
-        { u8 z[256]; u32 w = n < 255 ? n : 255;
-          memcpy(z, l, w); tostr(l, z, w); }
-        stack(l); p += n; i -= n; if (i) { p++; i--; }
+        if (n > SMAX * 2 || toline(l, z, n)) {
+            printf("WSM010E A line does not fit in the stack\n");
+            a[0] = (u32)NOTF; return R_OK;
+        }
+        sput(l, 0); p += n; i -= n; if (i) { p++; i--; }
     }
     fflush(stdout);
     if (k == 2) rc = cp(q, fl);
@@ -200,6 +278,12 @@ int wcmres(Imp *im, Ext *x)
         h = outlen; if (im->ty->np || im->ty->rc != 1) return 0;
     } else if (sameas(im->nam.s, im->nam.n, "output_copy")) {
         h = outget; if (im->ty->np != 1 || im->ty->rc) return 0;
+    } else if (sameas(im->nam.s, im->nam.n, "stack_put")) {
+        h = stput; if (im->ty->np != 3 || im->ty->rc != 1) return 0;
+    } else if (sameas(im->nam.s, im->nam.n, "stack_count")) {
+        h = stcnt; if (im->ty->np || im->ty->rc != 1) return 0;
+    } else if (sameas(im->nam.s, im->nam.n, "stack_get")) {
+        h = stget; if (im->ty->np != 2 || im->ty->rc != 1) return 0;
     } else return 0;
     memset(x, 0, sizeof *x); x->kind = K_FUN;
     x->f = wfnew(im->ty, h, 0); return 1;

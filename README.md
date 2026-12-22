@@ -68,13 +68,17 @@ it, as in the REXX of CMS. `ADDRESS COMMAND`: a CMS command as it is. `ADDRESS C
 - `WITH OUTPUT`: from CP, the answer of DIAGNOSE 8; from CMS, the console, spooled to our
   reader and read from there (`WASMCMS CMSUT2`). Not if it was spooled already. There is no
   separate error output.
-- `WITH INPUT`: the lines are stacked. `PULL` sees the lines of `(STACK`, when ooRexx's own
-  queue is empty; `QUEUED()` does not count them, and `QUEUE` does not reach CMS.
+- **The session queue is the program stack of CMS**: `PUSH`, `QUEUE`, `PULL`, `QUEUED()` and
+  `.stdque`, so that an EXEC or a command (`(STACK`) and ooRexx see the same lines. Up to 130
+  characters, and only what EBCDIC 1047 has: anything else is an error (reason codes 130 and
+  131), where CMS would cut it. The queues with a name are still ooRexx's. What is left
+  when a program ends is there for CMS, which runs it.
+- `WITH INPUT`: the lines are stacked. `LINEIN()` reads the stack too, before the terminal.
 - `WASM` is loaded at X'200000', so that a command does not fall on it: programs of up to
   2 MB. Those which ask for much storage, or for that of OS (`GCC`, `HELLO MODULE`), end in an
   abend that takes WASM with them. `WASM` cannot run inside `WASM` (nor from an EXEC).
 - For other modules: the imports of `wasmcms` (`src/wcmd.c`): `command`, `output_length`,
-  `output_copy`.
+  `output_copy`, `stack_put`, `stack_count`, `stack_get`.
 
 In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
 
@@ -146,7 +150,7 @@ WASM HOLA
 ## ooRexx
 
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
-host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, threads' stacks
+host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, the queue, threads' stacks
 of 256 KB, and `CMS` in `PARSE SOURCE`); and two patches: `address-cp.patch`, one line, and
 `small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. Then, with
 `cms/send.py -b` and `READCARD`:

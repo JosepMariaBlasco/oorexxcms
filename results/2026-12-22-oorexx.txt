@@ -65,3 +65,21 @@ Ready; T=1.92/2.05 20:16:11
 tests/oorexx/otros.rex: bREXX's REXXCPS run from ooRexx, its output in a stem.
 Official tests, as before, on x86-64 and s390x; on CMS again only memory (73), memory_grow
 (96) and memory_trap (182): all good.
+
+The stack (tests/oorexx/pilaexec.rex, with APILA EXEC and DESAPILA EXEC)
+wasm rexx pilaexec.rex
+an EXEC left 3
+[ULTIMA]
+[UNA LINEA]
+[OTRA]
+LISTFILE left 2
+HOLA.REX
+HOLA.WASM
+LEIDO DOS UNO
+LEIDO TRES
+after the EXEC 0
+rc 0
+say
+LEIDO B A
+LEIDO C
+Ready; T=1.72/1.80 20:28:46
