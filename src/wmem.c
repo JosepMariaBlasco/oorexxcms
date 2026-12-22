@@ -5,10 +5,23 @@
 #include "wread.h"
 #define CHUNK 0x10000u
 u32 wmaxm = BX ? 0x800000u : 0xFFFF0000u;
+/* in CMS a big program gets all it will ever have at once: to grow is
+   to copy, and the old and the new do not fit together */
+#define BIG 8                            /* pages */
+#define ALL 0x700000u
+int wonce;                               /* only the WASM command */
 int mneed(Mem *m, u32 end)
 {
     u32 k; u8 *p;
     if (end <= m->have) return 1;
+#if ('A' & 255) == 0xC1
+    if (wonce && !m->have && m->pages >= BIG && end <= ALL) {
+        m->d = (u8 *)malloc(ALL); if (!m->d) return 0;
+        memset(m->d, 0, ALL); m->fix = 1;
+        m->have = m->size < ALL ? m->size : ALL; return end <= m->have;
+    }
+#endif
+    if (m->fix) return 0;
     if (end > wmaxm) return 0;
     k = m->have + (m->have >> 2);        /* a bit more than asked */
     if (k < end) k = end;
@@ -31,7 +44,9 @@ u32 mgrow(Mem *m, u32 n)
     u32 old = m->pages;
     if (n > 65535u - old || (m->max != NOMAX && n > m->max - old))
         return 0xFFFFFFFFu;
+    if (m->fix && (old + n) << 16 > ALL) return 0xFFFFFFFFu;
     m->pages = old + n; m->size = m->pages << 16;
+    if (m->fix) m->have = m->size;       /* never more than the program's */
     return old;
 }
 Tab *tnew(u32 min, u32 max, int ty)

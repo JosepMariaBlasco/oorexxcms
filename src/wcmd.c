@@ -1,0 +1,206 @@
+/* WASM/CMS: commands of CMS and CP, for the module "wasmcms". KIND 0,
+   as the REXX of CMS looks for them: an EXEC, a CMS command, CP; 1, a
+   CMS command as it is; 2, CP */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "wasm.h"
+#include "wfile.h"
+#if ('A' & 255) == 0xC1
+#define CMS 1
+#include <cmssys.h>
+#else
+#define CMS 0
+#endif
+#define NOTF (-3)
+#define F_IN 1
+#define F_OUT 2
+#define CMAX 512
+#define RMAX 8192
+static u8 *cout; static u32 ncout;       /* UTF-8 */
+static void outto(char *s, u32 n)        /* what CP answers */
+{
+    u32 i; int c;
+    cout = (u8 *)malloc(n * 2 + 1); ncout = 0; if (!cout) return;
+    for (i = 0; i < n; i++) {
+        c = s[i] == '\n' || (CMS && (u8)s[i] == 0x15) ? 10
+            : toasc((u8)s[i]);
+        if (c < 128) cout[ncout++] = (u8)c;
+        else { cout[ncout++] = (u8)(0xC0 | c >> 6);
+               cout[ncout++] = (u8)(0x80 | (c & 63)); }
+    }
+}
+#if CMS
+/* DIAGNOSE 8. With B, the answer goes there and *LEN is its length */
+static int diag8(char *cmd, char *b, int n, int *len)
+{
+    register int r2 __asm__("2"); register int r3 __asm__("3");
+    register int r4 __asm__("4"); register int r5 __asm__("5");
+    r2 = (int)cmd; r3 = (int)b; r5 = n;
+    r4 = (int)strlen(cmd) | (b ? 0x40000000 : 0);
+    __asm__ __volatile__(" DC X'83240008'"
+        : "+r"(r4), "+r"(r5) : "r"(r2), "r"(r3) : "memory");
+    if (len) *len = r5 < n ? r5 : n;
+    return r4;
+}
+static int cp(char *s, int fl)
+{
+    char *b; int rc, n = 0;
+    if (strlen(s) > 240) return NOTF;
+    if (!(fl & F_OUT)) return diag8(s, 0, 0, 0);
+    b = (char *)malloc(RMAX); if (!b) return NOTF;
+    rc = diag8(s, b, RMAX, &n);
+    outto(b, (u32)n); free(b); return rc;
+}
+static int isexec(char *s)
+{
+    char id[20]; int i; CMSFILEINFO *p;
+    memset(id, ' ', 20); memcpy(id + 8, "EXEC    *", 9);
+    for (i = 0; s[i] && s[i] != ' ' && s[i] != '('; i++)
+        if (i < 8) id[i] = s[i];
+    return i && id[0] != '*' && !CMSfileState(id, &p);
+}
+static int cmscmd(char *s, int kind)
+{
+    char b[CMAX + 8];
+    if (!kind && isexec(s)) {
+        sprintf(b, "EXEC %s", s); return CMScommand(b, CMS_COMMAND);
+    }
+    return CMScommand(s, CMS_COMMAND);
+}
+/* what a command writes: the console goes to our reader, and from
+   there to a file */
+static int tofile(char *s, int kind)
+{
+    char b[RMAX], o[32]; int rc, n = 0, fd;
+    static char id[20];
+    diag8("QUERY VIRTUAL CONSOLE", b, RMAX - 1, &n); b[n] = 0;
+    if (strstr(b, "TERM START")) {
+        printf("WSM009E The console is spooled already\n"); return NOTF;
+    }
+    diag8("SPOOL CONSOLE START * NOTERM", b, RMAX, &n);
+    rc = cmscmd(s, kind);
+    n = 0; diag8("CLOSE CONSOLE", b, RMAX - 1, &n); b[n] = 0;
+    if (!strncmp(b, "CON FILE ", 9)) {
+        sprintf(o, "ORDER READER %.4s", b + 9); diag8(o, b, RMAX, &n);
+        memcpy(id, "WASMCMS CMSUT2  A1", 19);
+        CMSfileErase(id);
+        CMScommand("READCARD WASMCMS CMSUT2 A1", CMS_COMMAND);
+        diag8("CLOSE CONSOLE PURGE", b, RMAX, &n);
+    }
+    diag8("SPOOL CONSOLE STOP TERM OFF", b, RMAX, &n);
+    if (id[0] && !wfopen(id, O_RD, &fd)) {
+        n = (int)fils[fd].d->len; cout = (u8 *)malloc((u32)n + 1);
+        if (cout) { memcpy(cout, fils[fd].d->b, (u32)n);
+                    ncout = (u32)n; }
+        wfclos(fd); wfunln(id);
+    }
+    id[0] = 0; return rc;
+}
+static void stack(char *s) { CMSstackLine(s, CMS_STACKFIFO); }
+#else                                    /* for the tests */
+static int cp(char *s, int fl)
+{
+    if (strncmp(s, "QUERY ", 6)) return 1;
+    if (fl & F_OUT) outto("CP ANSWERS\n", 11); else puts("CP ANSWERS");
+    return 0;
+}
+static int cmscmd(char *s, int kind)
+{
+    (void)kind;
+    if (!strncmp(s, "ECHO ", 5)) { puts(s + 5); return 0; }
+    return strncmp(s, "RC ", 3) ? NOTF : atoi(s + 3);
+}
+static int tofile(char *s, int kind)
+{
+    if (strncmp(s, "ECHO ", 5)) return cmscmd(s, kind);
+    outto(s + 5, (u32)strlen(s + 5)); return 0;
+}
+static void stack(char *s) { printf("stacked: %s\n", s); }
+#endif
+/* UTF-8 to a string of the system */
+static void tostr(char *d, u8 *s, u32 n)
+{
+    u32 c, i = 0;
+    while (i < n) {
+        c = s[i++];
+        if ((c == 0xC2 || c == 0xC3) && i < n)
+            c = (c & 3) << 6 | (s[i++] & 63);
+        *d++ = (char)toloc((int)c);
+    }
+    *d = 0;
+}
+/* kind, command, its length, input, its length, flags: the RC */
+static int run(Thr *t, Fn *f, cell *a)
+{
+    Mem *m = t->fr[t->nf - 1].f->in->mm[0]; int k, e, rc;
+    char s[CMAX + 1], l[256]; u8 b[CMAX]; u32 i, p, n; int fl = (int)a[5];
+    char *q;
+    (void)f;
+    if (!INMEM(m, a[1], a[2]) || !INMEM(m, a[3], a[4])) {
+        t->msg = "WASM/CMS: address out of bounds"; return R_TRAP;
+    }
+    if (cout) { free(cout); cout = 0; }
+    ncout = 0; k = (int)a[0];
+    if (a[2] > CMAX) { a[0] = (u32)NOTF; return R_OK; }
+    mget(m, a[1], b, a[2]); tostr(s, b, a[2]);
+    if (k != 1) for (i = 0; s[i]; i++) s[i] = (char)wup(s[i]);
+    for (q = s; *q == ' '; q++) ;
+    if (!*q) { a[0] = 0; return R_OK; }
+    if (!strncmp(q, "WASM ", 5)) {       /* it would fall on us */
+        printf("WSM008E WASM cannot run inside WASM\n");
+        a[0] = (u32)NOTF; return R_OK;
+    }
+    e = wfsync();                        /* the command must see them */
+    if (e) printf("WSM007E A file could not be written: error %d\n", e);
+    if (fl & F_IN) for (p = a[3], i = a[4]; i; ) {
+        for (n = 0; n < i; n++) {
+            mget(m, p + n, b, 1); if (b[0] == 10) break;
+            if (n < 255) l[n] = (char)b[0];
+        }
+        { u8 z[256]; u32 w = n < 255 ? n : 255;
+          memcpy(z, l, w); tostr(l, z, w); }
+        stack(l); p += n; i -= n; if (i) { p++; i--; }
+    }
+    fflush(stdout);
+    if (k == 2) rc = cp(q, fl);
+    else if (!k && !strncmp(q, "CP ", 3)) {
+        for (q += 3; *q == ' '; q++) ;
+        rc = cp(q, fl);
+    } else {
+        rc = fl & F_OUT ? tofile(q, k) : cmscmd(q, k);
+        if (rc == NOTF && !k) {
+            if (cout) { free(cout); cout = 0; } ncout = 0;
+            rc = cp(q, fl); if (rc == 1) rc = NOTF;
+        }
+    }
+    a[0] = (u32)rc; return R_OK;
+}
+static int outlen(Thr *t, Fn *f, cell *a)
+{ (void)t; (void)f; a[0] = ncout; return R_OK; }
+static int outget(Thr *t, Fn *f, cell *a)
+{
+    Mem *m = t->fr[t->nf - 1].f->in->mm[0];
+    (void)f;
+    if (!INMEM(m, a[0], ncout)) {
+        t->msg = "WASM/CMS: address out of bounds"; return R_TRAP;
+    }
+    mput(m, a[0], cout, ncout);
+    if (cout) free(cout);
+    cout = 0; ncout = 0; return R_OK;
+}
+int wcmres(Imp *im, Ext *x)
+{
+    Host h;
+    if (im->kind != K_FUN || !sameas(im->mod.s, im->mod.n, "wasmcms"))
+        return 0;
+    if (sameas(im->nam.s, im->nam.n, "command")) {
+        h = run; if (im->ty->np != 6 || im->ty->rc != 1) return 0;
+    } else if (sameas(im->nam.s, im->nam.n, "output_length")) {
+        h = outlen; if (im->ty->np || im->ty->rc != 1) return 0;
+    } else if (sameas(im->nam.s, im->nam.n, "output_copy")) {
+        h = outget; if (im->ty->np != 1 || im->ty->rc) return 0;
+    } else return 0;
+    memset(x, 0, sizeof *x); x->kind = K_FUN;
+    x->f = wfnew(im->ty, h, 0); return 1;
+}

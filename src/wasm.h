@@ -46,7 +46,7 @@ struct Fn {
 /* SIZE is what the program sees; HAVE, what really exists: storage is
    asked for when it is touched, because in CMS there is no paging of
    what was never used that saves us from the 16 MB */
-typedef struct { u8 *d; u32 size, pages, max, have; int shared; } Mem;
+typedef struct { u8 *d; u32 size, pages, max, have; int shared, fix; } Mem;
 typedef struct { u32 *e; u32 n, max; u8 ty; } Tab;
 typedef struct { u8 ty, mut; cell v[2]; } Glo;
 typedef struct { Type *ty; } Tag;
@@ -123,6 +123,7 @@ Mem *mnew(u32 min, u32 max);
 Tab *tnew(u32 min, u32 max, int ty);
 u32 mgrow(Mem *m, u32 n);
 u32 tgrow(Tab *t, u32 n, u32 v);
+extern int wonce;
 extern u32 wmaxm;                        /* most bytes of a memory */
 int mneed(Mem *m, u32 end);              /* make it exist up to END */
 void mput(Mem *m, u32 a, u8 *s, u32 n);  /* host to memory */
@@ -149,6 +150,8 @@ extern int wargc, wexit;
 extern char **wargv;
 void wbinty(char *s);                    /* wfile */
 int wfend(void);
+u32 wfsize(char *name);                  /* of NAME WASM */
+int wcmres(Imp *im, Ext *x);             /* wcmd */
 
 /* w64 */
 W mk64(u32 h, u32 l);

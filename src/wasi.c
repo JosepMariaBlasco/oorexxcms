@@ -393,6 +393,7 @@ int wasires(Imp *im, Ext *x)
         memset(x, 0, sizeof *x); x->kind = K_FUN;
         x->f = wfnew(im->ty, spawn, 0); return 1;
     }
+    if (wcmres(im, x)) return 1;
     if (im->kind != K_FUN ||
         !sameas(im->mod.s, im->mod.n, "wasi_snapshot_preview1")) return 0;
     for (i = 0; tab[i].n && !sameas(im->nam.s, im->nam.n, tab[i].n); i++) ;

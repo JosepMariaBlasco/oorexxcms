@@ -40,3 +40,5 @@ int wfwrit(int fd, Mem *m, u32 a, u32 n);
 u32 wfread(int fd, Mem *m, u32 a, u32 n);
 int wfunln(char *id);
 int wfren(char *a, char *b);
+int wfsync(void);
+int wup(int c);                          /* to upper case */

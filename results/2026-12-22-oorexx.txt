@@ -36,3 +36,32 @@ quote closed, tests/oorexx/cps.rex), 10 measures of 30 iterations. The same Herc
   bREXX 1.0.1, native           25,346 and 20,606 clauses per second (T=5.86, 7.60)
   ooRexx 5.3.0 on WASM/CMS       5,044 clauses per second            (T=63.67)
   (the same interpreter on Linux x86-64: 241,556)
+
+Commands (tests/oorexx/ordenes.rex, with a HOLAEXEC EXEC that types its argument and exits with 7)
+wasm rexx ordenes.rex
+Address CMS
+Filename Filetype Fm  Format    Recs Blocks     Date    Time   Label
+HOLA     REX      A1  F    80      1      1  12/22/26   19:34  CMS191
+HOLA     WASM     A1  F    80    347     35  12/22/26   20:14  CMS191
+rc 0
+rc 28
+TIME IS 20:16:11 GMT TUESDAY 12/22/26
+CONNECT= 00:00:16 VIRTCPU= 000:04.59 TOTCPU= 000:05.17
+rc 0
+EXEC DICE UNO
+rc 7
+EXEC DICE DOS
+rc 7
+1 [DASD 191 3350 VM50U0 R/W 0115 CYL]
+1 [CARGA    REX      A1]
+(...)
+1 [EXEC DICE TRES] 7
+stack: [HOLA     REX      A1]
+desde ooRexx
+rc 0
+failure -3 in NONSUCH THING                    (after its trace)
+Ready; T=1.92/2.05 20:16:11
+
+tests/oorexx/otros.rex: bREXX's REXXCPS run from ooRexx, its output in a stem.
+Official tests, as before, on x86-64 and s390x; on CMS again only memory (73), memory_grow
+(96) and memory_trap (182): all good.

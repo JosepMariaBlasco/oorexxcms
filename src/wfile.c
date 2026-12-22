@@ -21,7 +21,7 @@ static char btype[NBIN][9] = { "WASM", "IMG", "MODULE", "TEXT", "TXTLIB",
 static int nbt = 10;
 static Node *nodes, *kept;               /* open; the last one asked for */
 Fil fils[NFIL];
-static int up(int c)                     /* EBCDIC has holes */
+int wup(int c)                            /* EBCDIC has holes */
 {
     static char l[] = "abcdefghijklmnopqrstuvwxyz",
                 u[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -38,7 +38,7 @@ void wbinty(char *s)                     /* one more binary type */
 {
     int i;
     if (nbt == NBIN || !*s) return;
-    for (i = 0; i < 8 && s[i]; i++) btype[nbt][i] = (char)up(s[i]);
+    for (i = 0; i < 8 && s[i]; i++) btype[nbt][i] = (char)wup(s[i]);
     btype[nbt++][i] = 0;
 }
 static int isbin(char *id)
@@ -170,8 +170,8 @@ int wpath(u8 *s, u32 n, char *id)
         }
         if (got) return -E_NOTDIR;
         if (k == 1 && !disk) {
-            c = up(toloc(s[b]));
-            if (!okch(c) || !up(c) || strchr("0123456789+-_:", c))
+            c = wup(toloc(s[b]));
+            if (!okch(c) || !wup(c) || strchr("0123456789+-_:", c))
                 return -E_INVAL;
             if (!sdisk(c)) return -E_NOENT;
             disk = 1; id[16] = (char)c; continue;
@@ -182,7 +182,7 @@ int wpath(u8 *s, u32 n, char *id)
                 if (dots++ || q == id) return -E_INVAL;
                 q = id + 8; lim = 8; continue;
             }
-            c = up(toloc(s[b]));
+            c = wup(toloc(s[b]));
             if (s[b] > 127 || !okch(c)) return -E_INVAL;
             if (!lim--) return -E_LONG;
             *q++ = (char)c;
@@ -379,10 +379,25 @@ int wfren(char *a, char *b)              /* as in UNIX: B is replaced */
     if (isbin(a) != isbin(b)) return E_INVAL;
     serase(b); return sren(a, b);
 }
+int wfsync(void)                         /* they stay open */
+{
+    Node *d; int e, r = 0;
+    if (kept) { drop(kept); kept = 0; }
+    for (d = nodes; d; d = d->next)
+        if (d->dirty && !d->gone && (e = save(d)) != 0) r = e;
+    return r;
+}
 int wfend(void)                          /* what was left open */
 {
     int i, e, r = 0;
     for (i = 4; i < NFIL; i++)
         if (fils[i].kind && (e = wfclos(i)) != 0) r = e;
     return r;
+}
+u32 wfsize(char *name)                   /* 0: it is not known */
+{
+    char id[20]; Finfo f; int i;
+    memset(id, ' ', 18); memcpy(id + 8, "WASM    *", 9); id[18] = 0;
+    for (i = 0; i < 8 && name[i]; i++) id[i] = (char)wup(name[i]);
+    return !CMS || sstat(id, &f) ? 0 : f.recs * f.lrecl;
 }

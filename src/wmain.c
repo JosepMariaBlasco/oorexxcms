@@ -35,6 +35,7 @@ static u8 *slurp(char *name, u32 *len)
         if (!f) { sprintf(b, "%.8s WASM *", name); f = fopen(b, "rb"); }
     } else f = fopen(name, "rb");
     if (!f) return 0;
+    if ((g = wfsize(name)) > 0) c = g + 1;
     p = (u8 *)malloc(c);
     while (p && (g = (u32)fread(p + n, 1, c - n, f)) > 0) {
         n += g;
@@ -62,7 +63,7 @@ int main(int argc, char **argv)
     if (!p) { printf("WSM002E %s WASM not found\n", argv[1]); return 28; }
     m = wload(p, truel(p, n), 0);
     if (!m) { printf("WSM003E Not a valid module: %s\n", werr); return 32; }
-    wargc = argc - 1; wargv = argv + 1;
+    wonce = 1; wargc = argc - 1; wargv = argv + 1;
     t = wthr(65536u, 4000);
     in = winst(m, wasires, t, &rc);
     if (!in) { printf("WSM004E %s\n", werr); return 36; }

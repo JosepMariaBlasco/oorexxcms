@@ -9,7 +9,7 @@ S=$W/wasi-sdk-34.0-x86_64-linux; T=$W/wasmtime-v40.0.0-x86_64-linux
 [ -d "$T" ] || curl -sSLf https://github.com/bytecodealliance/wasmtime/releases/download/v40.0.0/wasmtime-v40.0.0-x86_64-linux.tar.xz | tar xJ
 if [ ! -d oorexx ]; then
   svn export -q -r $REV https://svn.code.sf.net/p/oorexx/code-0/main/trunk oorexx.tmp
-  (cd oorexx.tmp && patch -p1 -s < "$H/small-heap.patch"); mv oorexx.tmp oorexx
+  (cd oorexx.tmp && cat "$H"/*.patch | patch -p1 -s); mv oorexx.tmp oorexx
 fi
 # rexximage, which makes rexx.img, runs here: it sees only WORKDIR
 cat > runwasm <<E2
@@ -19,8 +19,18 @@ E2
 chmod +x runwasm
 C="-DCMAKE_TOOLCHAIN_FILE=$W/oorexx/cmake/wasi-sdk-p1-threads.cmake -DWASI_SDK_PREFIX=$S
  -DCMAKE_BUILD_TYPE=Release -DCMAKE_CROSSCOMPILING_EMULATOR=$W/runwasm -DORX_BLD_LVL=$REV"
-"$S/bin/clang" --target=wasm32-wasip1-threads -pthread -O2 -c "$H/wasmcms.c" -o wasmcms.o
-cmake -S oorexx -B build $C -DCMAKE_EXE_LINKER_FLAGS="$W/wasmcms.o -Wl,-z,stack-size=524288"
-cmake --build build --target rexx_exe rexx_img -j"$(nproc)"
+O=$W/oorexx; Y=$O/common/platform/wasi    # with the options of cmake/wasm-wasi.cmake
+"$S/bin/clang++" --target=wasm32-wasip1-threads -pthread -O2 -DORX_WASM -isystem "$Y" \
+  -include "$Y/SysWasiCompat.h" -fwasm-exceptions -mllvm -wasm-use-legacy-eh=false \
+  -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN \
+  -I "$O/api" -I "$O/api/platform/unix" -I "$O/lib" -I "$O/common" -I "$O/common/platform/unix" \
+  -I "$O/common/platform/hosted" -I "$O/interpreter/platform/hosted" -c "$H/wasmcms.cpp" -o wasmcms.o
+# rexximage without ours, whose imports only WASM/CMS has; then rexx with it
+L="-Wl,-z,stack-size=524288"
+cmake -S oorexx -B build $C -DCMAKE_EXE_LINKER_FLAGS="$L"
+cmake --build build --target rexx_img -j"$(nproc)"
+cmake -S oorexx -B build $C -DCMAKE_EXE_LINKER_FLAGS="$W/wasmcms.o $L"
+rm -f build/bin/rexx                         # CMake does not know that it needs it
+cmake --build build --target rexx_exe -j"$(nproc)"
 "$S/bin/llvm-strip" -o rexx.wasm build/bin/rexx; cp build/bin/rexx.img .
 ls -l rexx.wasm rexx.img

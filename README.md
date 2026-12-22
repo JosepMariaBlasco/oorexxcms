@@ -40,7 +40,7 @@ Hola, Sam. ¿Qué tal? Esto es WebAssembly.
 Ready; T=0.11/0.12 18:33:34
 ```
 
-Not yet: listing directories (`fd_readdir`: `SysFileTree`), commands, and Error 11 when a
+Not yet: listing directories (`fd_readdir`: `SysFileTree`), and Error 11 when a
 recursion is too deep (the program ends with a trap: about 300 internal calls work).
 
 ## Files
@@ -56,7 +56,27 @@ recursion is too deep (the program ends with a trap: about 300 internal calls wo
 - A file is read whole when it is opened and written when it is closed: to `WASMCMS CMSUT1`
   first (a binary, `WASMCMS` and its own type), and then renamed. If the program is
   killed, what was not closed is lost. CMS has no empty files: they are not kept.
+- Before a command, what is written and still in storage goes to disk.
 - A binary that came in cards has a filling at the end: `WASM TRIM name length`.
+
+## Commands
+
+From ooRexx, `ADDRESS CMS` is the environment a program starts in (also `""` and `SYSTEM`):
+in upper case, an EXEC, then a CMS command, then CP, and RC -3 with a FAILURE if nobody has
+it, as in the REXX of CMS. `ADDRESS COMMAND`: a CMS command as it is. `ADDRESS CP`: CP.
+
+- `WITH OUTPUT`: from CP, the answer of DIAGNOSE 8; from CMS, the console, spooled to our
+  reader and read from there (`WASMCMS CMSUT2`). Not if it was spooled already. There is no
+  separate error output.
+- `WITH INPUT`: the lines are stacked. `PULL` sees the lines of `(STACK`, when ooRexx's own
+  queue is empty; `QUEUED()` does not count them, and `QUEUE` does not reach CMS.
+- `WASM` is loaded at X'200000', so that a command does not fall on it: programs of up to
+  2 MB. Those which ask for much storage, or for that of OS (`GCC`, `HELLO MODULE`), end in an
+  abend that takes WASM with them. `WASM` cannot run inside `WASM` (nor from an EXEC).
+- For other modules: the imports of `wasmcms` (`src/wcmd.c`): `command`, `output_length`,
+  `output_copy`.
+
+In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
 
 ## Design
 
@@ -88,7 +108,7 @@ recursion is too deep (the program ends with a trap: about 300 internal calls wo
 | `src/wexec.c` | the interpreter |
 | `src/watom.c`, `src/wsched.c` | atomic operations; pseudo-threads |
 | `src/w64.c`, `src/wfloat.c` | arithmetic |
-| `src/wasi.c`, `src/wfile.c` | WASI; files |
+| `src/wasi.c`, `src/wfile.c`, `src/wcmd.c` | WASI; files; commands |
 | `src/wcode.c`, `src/wmain.c` | code pages; the `WASM` command |
 | `examples/` | programs in C, and compiled |
 | `oorexx/` | compiling ooRexx for it |
@@ -114,11 +134,11 @@ python3 tests/spec2txt.py -c file.json             # scripts as cards
 
 GCC W64 (CSECT CMS PARM O1                         # and the others
 GLOBAL TXTLIB GCCRES
-LOAD WSPEC W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WASI
+LOAD WSPEC W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WCMD WASI
 GENMOD WSPEC
 WSPEC I32 SCRIPT A
 
-LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WASI
+LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WCMD WASI (ORIGIN 200000
 GENMOD WASM
 WASM HOLA
 ```
@@ -126,9 +146,9 @@ WASM HOLA
 ## ooRexx
 
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
-host, two functions of its hosted layer (`wasmcms.c`: threads' stacks of 256 KB, and `CMS`
-in `PARSE SOURCE`), and one patch, `small-heap.patch`: the first allocation of objects,
-which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. Then, with
+host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, threads' stacks
+of 256 KB, and `CMS` in `PARSE SOURCE`); and two patches: `address-cp.patch`, one line, and
+`small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. Then, with
 `cms/send.py -b` and `READCARD`:
 
 ```
