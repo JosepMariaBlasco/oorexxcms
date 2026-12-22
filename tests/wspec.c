@@ -10,13 +10,13 @@ static Inst *cur; static Thr *th;
 static char line[300000], *tok; static int lno, good, badn, verb = 20;
 static char *dir = "";
 static Type stt[7]; static Fn *sfn[7]; static Glo sgl[4];
-static Tab *stb; static Mem *smm;
+static Tab *stb; static Mem *smm, *shm;
 static char *spn[] = { "7072696e74", "7072696e745f693332",
     "7072696e745f693634", "7072696e745f663332", "7072696e745f663634",
     "7072696e745f6933325f663332", "7072696e745f6636345f663634",
     "676c6f62616c5f693332", "676c6f62616c5f693634",
     "676c6f62616c5f663332", "676c6f62616c5f663634",
-    "7461626c65", "6d656d6f7279" };
+    "7461626c65", "6d656d6f7279", "7368617265645f6d656d6f7279" };
 static u8 spt[7][2] = { {0,0}, {T_I32,0}, {T_I64,0}, {T_F32,0}, {T_F64,0},
     {T_I32,T_F32}, {T_F64,T_F64} };
 static int noop(Thr *t, Fn *f, cell *a) { (void)t; (void)f; (void)a;
@@ -56,6 +56,7 @@ static void spec(void)
     sgl[0].v[0] = 666; sgl[1].v[1] = 666; sgl[2].v[0] = 0x4426A666u;
     sgl[3].v[0] = 0x4084D4CCu; sgl[3].v[1] = 0xCCCCCCCDu;
     stb = tnew(10, 20, T_FUN); smm = mnew(1, 2);
+    shm = mnew(1, 2); shm->shared = 1;
 }
 static int res(Imp *p, Ext *x)
 {
@@ -63,20 +64,21 @@ static int res(Imp *p, Ext *x)
     h = hex("7370656374657374", &n);
     memset(x, 0, sizeof *x);
     if (p->mod.n == (u32)n && !memcmp(h, p->mod.s, n)) {
-        for (i = 0; i < 13; i++) {
+        for (i = 0; i < 14; i++) {
             h = hex(spn[i], &n);
             if (p->nam.n == (u32)n && !memcmp(h, p->nam.s, n)) {
                 if (i < 7) { x->kind = K_FUN; x->f = sfn[i]; }
                 else if (i < 11) { x->kind = K_GLO; x->g = sgl + i - 7; }
                 else if (i == 11) { x->kind = K_TAB; x->t = stb; }
-                else { x->kind = K_MEM; x->m = smm; }
+                else { x->kind = K_MEM; x->m = i == 12 ? smm : shm; }
                 return 1;
             }
         }
         return 0;
     }
     for (i = nreg - 1; i >= 0; i--)
-        if (p->mod.n == (u32)reg[i].n && !memcmp(reg[i].s, p->mod.s,
+        if (reg[i].in &&
+            p->mod.n == (u32)reg[i].n && !memcmp(reg[i].s, p->mod.s,
             p->mod.n)) return wexport(reg[i].in, p->nam.s, p->nam.n, x);
     return 0;
 }
@@ -147,7 +149,9 @@ static void check(int rc, cell *r)
 {
     char *k = next(), *s, b[200]; int n, u;
     if (*k == '*') { if (rc) fail(th->msg); else good++; return; }
-    if (*k == '!') { if (rc) good++; else fail("no trap"); return; }
+    if (*k == '^') { if (rc == R_THROW) good++; else fail("no exception");
+                     return; }
+    if (*k == '!') { if (rc == R_TRAP) good++; else fail("no trap"); return; }
     if (rc) { fail(th->msg); return; }
     n = atoi(next());
     while (n--) {

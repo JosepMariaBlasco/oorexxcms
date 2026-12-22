@@ -40,6 +40,7 @@ static void ss32(u8 *m, u32 a, u32 v)
 #define PW(k, x) { sp[k] = x.h; sp[(k) + 1] = x.l; }
 #define RMEM { if (in->m->nmm) { mb = in->mm[0]->d; ms = in->mm[0]->have; } \
     else { mb = 0; ms = 0; } }
+#define RGLO { gl = t->gl && in == t->root ? t->gl : in->gl; }
 #define B32(e) { sp--; sp[-1] = (e); break; }
 #define X sp[-1]
 #define Y sp[0]
@@ -54,11 +55,11 @@ int wrun(Thr *t, int base)
 {
     u16 *pc; cell *sp, *fp; Frame *fr; Fn *f, *fn; Inst *in; u8 *mb;
     u32 ms, a, b, c; int i, op; W x, y, z; Tab *tb, *tc; Mem *m;
-    cell *q, *r;
+    cell *q, *r; Glo **gl; Try *tr; Cat *k; Exn *e;
 
 frame:
     fr = t->fr + t->nf - 1; f = fr->f; in = f->in; fp = fr->fp;
-    pc = fr->pc; sp = t->sp; RMEM
+    pc = fr->pc; sp = t->sp; RMEM RGLO
 loop:
     for (;;) switch (op = *pc++) {
     case O_TRAP: TRAP("unreachable")
@@ -95,6 +96,8 @@ loop:
         if (fn->host) {
             fr->pc = pc; t->sp = sp; q = sp - fn->ty->pc;
             i = fn->host(t, fn, q);
+            if (i == R_THROW) goto raise;
+            if (i == R_BLOCK) t->sp = q + fn->ty->rc;
             if (i) return i;
             sp = q + fn->ty->rc; RMEM
             fr = t->fr + t->nf - 1;
@@ -108,7 +111,7 @@ loop:
         fr->f = f = fn; fr->fp = fp = q; q += fn->nloc;
         while (sp < q) *sp++ = 0;
         pc = f->code;
-        if (f->in != in) { in = f->in; RMEM }
+        if (f->in != in) { in = f->in; RMEM RGLO }
         break;
     case O_CALLI:
         a = *--sp; tb = in->tb[pc[2]];
@@ -118,6 +121,29 @@ loop:
         if (!tmatch(fn->ty, in->m->ty + U2(pc)))
             TRAP("indirect call type mismatch")
         pc += 3; goto call;
+    case O_RCALL: fn = in->fn[U2(pc)]; goto rcall;
+    case O_RCALI:
+        a = *--sp; tb = in->tb[pc[2]];
+        if (a >= tb->n) TRAP("undefined element")
+        a = tb->e[a]; if (!a) TRAP("uninitialized element")
+        fn = fstore[a - 1];
+        if (!tmatch(fn->ty, in->m->ty + U2(pc)))
+            TRAP("indirect call type mismatch")
+    rcall:                               /* in place of this frame */
+        q = sp - fn->ty->pc;
+        if (fn->host) {
+            fr->pc = pc; t->sp = sp; i = fn->host(t, fn, q);
+            if (i == R_THROW) goto raise;
+            if (i == R_BLOCK) TRAP("cannot wait in a tail call")
+            if (i) return i;
+            sp = q + fn->ty->rc; goto ret;
+        }
+        if (!fn->code && !wcomp(fn->in->m, fn->ix, fn)) TRAP(werr)
+        if (t->lim - fp < fn->nloc + fn->maxst + fn->ty->pc) TRAP(TSTK)
+        for (sp = fp, i = fn->ty->pc; i; i--) *sp++ = *q++;
+        fr->f = fn; fr->pc = fn->code;
+        while (sp < fp + fn->nloc) *sp++ = 0;
+        t->sp = sp; goto frame;
     case O_DROP: sp -= *pc++; break;
     case O_SEL1: sp -= 2; if (!sp[1]) sp[-1] = sp[0]; break;
     case O_SEL2:
@@ -128,11 +154,11 @@ loop:
     case O_LS2: q = fp + *pc++; sp -= 2; q[0] = sp[0]; q[1] = sp[1]; break;
     case O_LT1: fp[*pc++] = X; break;
     case O_LT2: q = fp + *pc++; q[0] = sp[-2]; q[1] = X; break;
-    case O_GG1: *sp++ = in->gl[*pc++]->v[0]; break;
-    case O_GG2: q = in->gl[*pc++]->v; sp[0] = q[0]; sp[1] = q[1];
+    case O_GG1: *sp++ = gl[*pc++]->v[0]; break;
+    case O_GG2: q = gl[*pc++]->v; sp[0] = q[0]; sp[1] = q[1];
                 sp += 2; break;
-    case O_GS1: in->gl[*pc++]->v[0] = *--sp; break;
-    case O_GS2: q = in->gl[*pc++]->v; sp -= 2; q[0] = sp[0]; q[1] = sp[1];
+    case O_GS1: gl[*pc++]->v[0] = *--sp; break;
+    case O_GS2: q = gl[*pc++]->v; sp -= 2; q[0] = sp[0]; q[1] = sp[1];
                 break;
     case O_C16: *sp++ = (u32)(int)(short)*pc++; break;
     case O_C32: *sp++ = U2(pc); pc += 2; break;
@@ -389,6 +415,41 @@ loop:
         if (sp[0] > tb->n || sp[2] > tb->n - sp[0]) TRAP(TTAB)
         for (a = sp[0], b = sp[2]; b; b--) tb->e[a++] = sp[1];
         break;
+    case O_LOOP:
+        if (--t->quant > 0) break;
+        fr->pc = pc; t->sp = sp; return R_YIELD;
+    case O_ATOM:
+        fr->pc = pc + 3; t->sp = sp;
+        i = watom(t, in->mm[0], *pc, U2(pc + 1), &t->sp);
+        if (i) return i;
+        sp = t->sp; pc += 3; RMEM break;
+    case O_THROW:
+        fn = 0; b = U2(pc); pc += 2; sp -= in->tg[b]->ty->pc;
+        t->sp = sp; t->exn = exnew(in->tg[b], sp);
+        fr->pc = pc; goto raise;
+    case O_THREF:
+        if (!*--sp) TRAP("null exception reference")
+        t->exn = *sp; fr->pc = pc;
+    raise:                               /* t->exn; frames have their pc */
+        e = exget(t->exn);
+        for (; t->nf > base; t->nf--) {
+            fr = t->fr + t->nf - 1; f = fr->f; a = (u32)(fr->pc - f->code);
+            for (tr = f->tr, i = f->ntr; i; i--) {
+                tr = f->tr + i - 1;      /* the last to open: inside */
+                if (a <= tr->from || a > tr->to) continue;
+                for (k = tr->c, c = (u32)tr->n; c; c--, k++)
+                    if (k->kind > 1 || f->in->tg[k->tag] == e->tag) {
+                        sp = fr->fp + f->nloc + tr->hc;
+                        if (k->kind < 2)
+                            for (b = 0; b < (u32)e->tag->ty->pc; b++)
+                                *sp++ = e->v[b];
+                        if (k->kind & 1) *sp++ = t->exn;
+                        fr->pc = f->code + k->at; t->sp = sp; t->exn = 0;
+                        goto frame;
+                    }
+            }
+        }
+        t->msg = "uncaught exception"; return R_THROW;
     default: TRAP("internal error: unknown code")
     }
 touch:                                   /* does it exist, but not yet? */
@@ -407,27 +468,45 @@ trap:
     fr->pc = pc; t->sp = sp;
     return R_TRAP;
 }
+int wenter(Thr *t, Fn *f, cell *a)
+{
+    int i; cell *sp = t->sp, *q = sp; Frame *fr;
+    if (!f->code && !wcomp(f->in->m, f->ix, f)) {
+        t->msg = werr; return R_TRAP;
+    }
+    if (t->nf == t->maxf || t->lim - sp < f->nloc + f->maxst +
+        f->ty->rc + 8) { t->msg = TSTK; return R_TRAP; }
+    for (i = 0; i < f->ty->pc; i++) *q++ = a[i];
+    fr = t->fr + t->nf++; fr->f = f; fr->fp = sp; fr->pc = f->code;
+    while (q < sp + f->nloc) *q++ = 0;
+    t->sp = q;
+    return R_OK;
+}
+/* to the end, without other threads */
 int wcall(Thr *t, Fn *f, cell *a, cell *r)
 {
-    int i, rc, nf = t->nf; cell *sp = t->sp, *q = sp; Frame *fr;
-    if (t->lim - sp < f->ty->pc + f->ty->rc + 8) { t->msg = TSTK;
-                                                   return R_TRAP; }
-    for (i = 0; i < f->ty->pc; i++) *q++ = a[i];
-    t->sp = q;
-    if (f->host) rc = f->host(t, f, sp);
-    else {
-        rc = R_TRAP;
-        if (!f->code && !wcomp(f->in->m, f->ix, f)) { t->msg = werr;
-                                                      goto out; }
-        if (nf == t->maxf || t->lim - sp < f->nloc + f->maxst) {
-            t->msg = TSTK; goto out;
+    int i, rc, nf = t->nf; cell *sp = t->sp;
+    if (f->host) {
+        if (t->lim - sp < f->ty->pc + f->ty->rc + 8) {
+            t->msg = TSTK; return R_TRAP;
         }
-        fr = t->fr + t->nf++; fr->f = f; fr->fp = sp; fr->pc = f->code;
-        while (q < sp + f->nloc) *q++ = 0;
-        t->sp = q;
-        rc = wrun(t, nf);
+        for (i = 0; i < f->ty->pc; i++) sp[i] = a[i];
+        t->sp = sp + f->ty->pc; rc = f->host(t, f, sp);
+    } else {
+        rc = wenter(t, f, a);
+        while (!rc) {
+            t->quant = 1000000; rc = wrun(t, nf);
+            if (rc == R_YIELD) { rc = R_OK; continue; }
+            if (rc == R_BLOCK) {         /* nobody will wake it */
+                t->waits = 0;
+                if (t->until.h == 0xFFFFFFFFu) {
+                    t->msg = "deadlock"; rc = R_TRAP; break;
+                }
+                *t->wr = 2; rc = R_OK; continue;
+            }
+            break;
+        }
     }
-out:
     if (!rc) for (i = 0; i < f->ty->rc; i++) r[i] = sp[i];
     t->sp = sp; t->nf = nf;
     return rc;

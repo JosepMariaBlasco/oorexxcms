@@ -104,5 +104,6 @@ Thr *wthr(u32 cells, int frames)
     t->stk = t->sp = (cell *)wmem(cells * sizeof(cell));
     t->lim = t->stk + cells;
     t->fr = (Frame *)wmem((u32)frames * sizeof(Frame)); t->maxf = frames;
+    t->next = wthrs; wthrs = t;
     return t;
 }

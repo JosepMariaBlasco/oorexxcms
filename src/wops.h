@@ -43,4 +43,10 @@
 #define O_TGROW 215     /* c */
 #define O_TSIZE 216
 #define O_TFILL 217
+#define O_LOOP 218      /* a turn may end here */
+#define O_ATOM 219      /* c operation, t offset */
+#define O_THROW 220     /* t tag */
+#define O_THREF 221
+#define O_RCALL 222     /* t: return_call */
+#define O_RCALI 223     /* t type, c table */
 #define BRRET 0xFFFFFFFFu   /* in a br_table: return */

@@ -34,7 +34,7 @@ def main(p):
             o='M '+fil(p,c['filename'])
             if 'name' in c: o+='\nN '+hx(c['name'])
         elif k in('assert_malformed','assert_invalid','assert_unlinkable','assert_uninstantiable'):
-            if c['module_type']!='binary': continue
+            if c['module_type']!='binary' or c['filename'].endswith('.wat'): continue
             o='B %s %s'%(fil(p,c['filename']),k[7:])
         elif k=='register': o='R %s %s'%(hx(c['name']) if 'name' in c else '-',hx(c['as']))
         else:
@@ -43,6 +43,7 @@ def main(p):
             else: o='I %s %s %d'%(mod(a),hx(a['field']),len(a['args']))+''.join(' '+val(v) for v in a['args'])
             if k=='assert_return': o+=' = %d'%len(c['expected'])+''.join(' '+val(v) for v in c['expected'])
             elif k in('assert_trap','assert_exhaustion'): o+=' !'
+            elif k=='assert_exception': o+=' ^'
             else: o+=' *'
         out('L %d\n%s'%(c['line'],o))
 main(sys.argv[-1])

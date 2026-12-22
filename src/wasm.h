@@ -26,8 +26,9 @@ typedef u32 cell;                        /* stack cell; i64, f64: two */
 #define T_F64 0x7C
 #define T_FUN 0x70
 #define T_EXT 0x6F
+#define T_EXN 0x69
 #define CELLS(t) ((t) == T_I64 || (t) == T_F64 ? 2 : 1)
-#define ISREF(t) ((t) == T_FUN || (t) == T_EXT)
+#define ISREF(t) ((t) == T_FUN || (t) == T_EXT || (t) == T_EXN)
 
 typedef struct { int np, nr, pc, rc; u8 *p, *r; } Type;
 typedef struct Inst Inst;
@@ -35,16 +36,21 @@ typedef struct Thr Thr;
 typedef struct Fn Fn;
 /* a host function: arguments at A, results at A. Returns an R_ code */
 typedef int (*Host)(Thr *t, Fn *f, cell *a);
+/* a catch: KIND 0 catch, 1 catch_ref, 2 catch_all, 3 catch_all_ref */
+typedef struct { u8 kind; u32 tag, at; } Cat;
+typedef struct { u32 from, to; int hc, n; Cat *c; } Try;
 struct Fn {
     Type *ty; Inst *in; u32 ix; u16 *code; u32 ncode;
-    int nloc, maxst; Host host; void *ud; u32 id;
+    int nloc, maxst, ntr; Try *tr; Host host; void *ud; u32 id;
 };
 /* SIZE is what the program sees; HAVE, what really exists: storage is
    asked for when it is touched, because in CMS there is no paging of
    what was never used that saves us from the 16 MB */
-typedef struct { u8 *d; u32 size, pages, max, have; } Mem;
+typedef struct { u8 *d; u32 size, pages, max, have; int shared; } Mem;
 typedef struct { u32 *e; u32 n, max; u8 ty; } Tab;
 typedef struct { u8 ty, mut; cell v[2]; } Glo;
+typedef struct { Type *ty; } Tag;
+typedef struct { Tag *tag; cell *v; u8 used; } Exn;  /* exnref n: n-1 */
 #define NOMAX 0xFFFFFFFFu
 
 typedef struct { u8 *s; u32 n; } Str;    /* bytes, UTF-8 */
@@ -52,25 +58,27 @@ typedef struct { u8 *s; u32 n; } Str;    /* bytes, UTF-8 */
 #define K_TAB 1
 #define K_MEM 2
 #define K_GLO 3
+#define K_TAG 4
 typedef struct { Str mod, nam; int kind; Type *ty; u8 vt, mut;
-                 u32 min, max; } Imp;
+                 u32 min, max; int shared; } Imp;
 typedef struct { Str nam; int kind; u32 ix; } Exp;
 typedef struct { u8 op; u32 ix; cell v[2]; } Cex;    /* constant expr */
 typedef struct { u8 mode, ty; u32 tab, n; Cex off, *e; } Elem;
 typedef struct { u8 mode; u32 mem, n; Cex off; u8 *d; } Data;
 typedef struct { u8 ty, mut; Cex x; } Gdef;
-typedef struct { u32 min, max; u8 ty; } Lim;
+typedef struct { u32 min, max; u8 ty, shared; } Lim;
 
 typedef struct {                         /* a module, decoded */
     u8 *buf; u32 len;
     u32 nty, nim, nfn, ntb, nmm, ngl, nex, nel, nda;
+    u32 ntg, xim, *tgt;                  /* tags; their types */
     u32 fim, tim, mim, gim;              /* how many are imported */
     Type *ty; Imp *im; u32 *fty; Lim *tb, *mm; Gdef *gl; Exp *ex;
     Elem *el; Data *da; u8 **bod, **ben; u8 *decl;
-    int start, hasdc; u32 ndc;
+    int start, hasdc, shared; u32 ndc;
 } Mod;
 struct Inst {
-    Mod *m; Fn **fn; Tab **tb; Mem **mm; Glo **gl;
+    Mod *m; Fn **fn; Tab **tb; Mem **mm; Glo **gl; Tag **tg;
     u8 *eldrop, *dadrop; u32 **elv;
 };
 
@@ -80,13 +88,18 @@ typedef struct { Fn *f; u16 *pc; cell *fp; } Frame;
 #define R_YIELD 2
 #define R_BLOCK 3
 #define R_EXIT 4
+#define R_THROW 5                        /* nobody caught T->exn */
 struct Thr {
     cell *stk, *lim, *sp; Frame *fr; int nf, maxf; char *msg;
-    int quant;                           /* instructions per turn */
+    int quant;                           /* loops left in this turn */
+    u32 exn;
+    /* threads: its own globals, and what it waits for (wsched.c) */
+    Inst *root; Glo **gl; Thr *next; u32 tid;
+    int waits; Mem *wm; u32 wa; W until; cell *wr;
 };
 
 /* what an import resolves to */
-typedef struct { int kind; Fn *f; Tab *t; Mem *m; Glo *g; } Ext;
+typedef struct { int kind; Fn *f; Tab *t; Mem *m; Glo *g; Tag *e; } Ext;
 typedef int (*Resolve)(Imp *im, Ext *x);
 
 extern char *werr;                       /* last error */
@@ -99,6 +112,10 @@ int wexport(Inst *in, u8 *s, u32 n, Ext *x);
 Fn *wfnew(Type *ty, Host h, void *ud);
 Thr *wthr(u32 cells, int frames);
 int wcall(Thr *t, Fn *f, cell *a, cell *r);
+int wenter(Thr *t, Fn *f, cell *a);      /* the frame, without running */
+void cval(Inst *in, Cex *x, cell *v);
+u32 exnew(Tag *tag, cell *v);
+Exn *exget(u32 n);
 int wrun(Thr *t, int base);
 int tmatch(Type *a, Type *b);
 void *wmem(u32 n);
@@ -118,6 +135,14 @@ void mcopy(Mem *m, u32 d, Mem *q, u32 s, u32 n);
 int toloc(int c);
 int toasc(int c);
 int sameas(u8 *s, u32 n, char *lit);
+/* wsched, watom: threads and atomic operations */
+int watom(Thr *t, Mem *m, int op, u32 off, cell **sp);
+int wwait(Thr *t, Mem *m, u32 a, W ns, cell *r);
+u32 wnotify(Mem *m, u32 a, u32 n);
+int wspawn(Thr *t, Inst *in, u32 arg);
+int wsched(Thr *main);
+W wnow(void);                            /* nanoseconds */
+extern Thr *wthrs;                       /* all of them */
 /* wasi */
 int wasires(Imp *im, Ext *x);
 extern int wargc, wexit;

@@ -23,13 +23,56 @@ int tmatch(Type *a, Type *b)
     return a == b || (a->np == b->np && a->nr == b->nr &&
         !memcmp(a->p, b->p, a->np) && !memcmp(a->r, b->r, a->nr));
 }
-static void cval(Inst *in, Cex *x, cell *v)
+void cval(Inst *in, Cex *x, cell *v)
 {
     if (x->op == 0x23) { v[0] = in->gl[x->ix]->v[0];
                          v[1] = in->gl[x->ix]->v[1]; }
     else if (x->op == 0xD2) v[0] = in->fn[x->ix]->id;
     else { v[0] = x->v[0]; v[1] = x->v[1]; }
 }
+static Exn *exs; static u32 mexs, nexs;
+/* the exceptions that nobody can name any more are free again. An
+   exnref is not told from a number: a false one only keeps some */
+static u8 *mark; static int nogc;    /* in globals or tables: keep */
+static void see(cell c)
+{
+    if ((c >> 24) != 0xE7) return;
+    c = (c & 0xFFFFFFu) - 1; if (c < nexs) mark[c] = 1;
+}
+static void exgc(void)
+{
+    Thr *t; cell *p; u32 i;
+    mark = (u8 *)wmem(nexs);
+    for (t = wthrs; t; t = t->next) {
+        for (p = t->stk; p < t->sp; p++) see(*p);
+        see(t->exn);
+    }
+    for (i = 0; i < nexs; i++)
+        if (!mark[i] && exs[i].used) { free(exs[i].v); exs[i].used = 0; }
+    free(mark);
+}
+u32 exnew(Tag *tag, cell *v)
+{
+    u32 i, k; int n = tag->ty->pc;
+    static u32 last;
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < nexs; i++) {
+            if (++last >= nexs) last = 0;
+            if (!exs[last].used) goto got;
+        }
+        if (!k && nexs && !nogc) exgc();
+    }
+    i = nexs; mexs = nexs ? nexs * 2 : 64;
+    exs = (Exn *)realloc(exs, mexs * sizeof(Exn));
+    if (!exs) rbad("out of memory");
+    memset(exs + i, 0, (mexs - i) * sizeof(Exn)); nexs = mexs; last = i;
+got:
+    exs[last].tag = tag; exs[last].used = 1;
+    exs[last].v = (cell *)wmem((u32)n * sizeof(cell));
+    memcpy(exs[last].v, v, (u32)n * sizeof(cell));
+    return 0xE7000000u | (last + 1);
+}
+Exn *exget(u32 n) { return exs + (n & 0xFFFFFFu) - 1; }
 static int limok(Imp *p, u32 n, u32 max)
 {
     return n >= p->min && (p->max == NOMAX ||
@@ -46,6 +89,7 @@ int wexport(Inst *in, u8 *s, u32 n, Ext *x)
         case K_FUN: x->f = in->fn[e->ix]; break;
         case K_TAB: x->t = in->tb[e->ix]; break;
         case K_MEM: x->m = in->mm[e->ix]; break;
+        case K_TAG: x->e = in->tg[e->ix]; break;
         default: x->g = in->gl[e->ix];
         }
         return 1;
@@ -55,7 +99,7 @@ int wexport(Inst *in, u8 *s, u32 n, Ext *x)
 /* rc: 0 all right, 1 does not link, 2 traps while starting */
 Inst *winst(Mod *m, Resolve res, Thr *th, int *rc)
 {
-    Inst *in; Ext x; Imp *p; u32 i, j, f = 0, t = 0, mm = 0, g = 0;
+    Inst *in; Ext x; Imp *p; u32 i, j, f = 0, t = 0, mm = 0, g = 0, k = 0;
     Elem *e; Data *d; cell v[2]; Fn *fn; jmp_buf old;
     *rc = 1;
     memcpy(&old, &rjb, sizeof old);
@@ -65,6 +109,7 @@ Inst *winst(Mod *m, Resolve res, Thr *th, int *rc)
     in->tb = (Tab **)wmem(m->ntb * sizeof(Tab *));
     in->mm = (Mem **)wmem(m->nmm * sizeof(Mem *));
     in->gl = (Glo **)wmem(m->ngl * sizeof(Glo *));
+    in->tg = (Tag **)wmem(m->ntg * sizeof(Tag *));
     for (i = 0; i < m->nim; i++) {
         p = m->im + i;
         if (!res || !res(p, &x)) rbad("unknown import");
@@ -76,13 +121,21 @@ Inst *winst(Mod *m, Resolve res, Thr *th, int *rc)
         case K_TAB: if (x.t->ty != p->vt || !limok(p, x.t->n, x.t->max))
                         rbad("incompatible import type");
                     in->tb[t++] = x.t; break;
-        case K_MEM: if (!limok(p, x.m->pages, x.m->max))
+        case K_TAG: if (!tmatch(x.e->ty, p->ty))
+                        rbad("incompatible import type");
+                    in->tg[k++] = x.e; break;
+        case K_MEM: if (x.m->shared != p->shared ||
+                        !limok(p, x.m->pages, x.m->max))
                         rbad("incompatible import type");
                     in->mm[mm++] = x.m; break;
         default: if (x.g->ty != p->vt || x.g->mut != p->mut)
                      rbad("incompatible import type");
                  in->gl[g++] = x.g;
         }
+    }
+    for (i = 0; k < m->ntg; k++, i++) {
+        in->tg[k] = (Tag *)wmem(sizeof(Tag));
+        in->tg[k]->ty = m->ty + m->tgt[i];
     }
     for (; f < m->nfn; f++) {
         fn = (Fn *)wmem(sizeof(Fn)); fn->ty = m->ty + m->fty[f];
@@ -91,9 +144,11 @@ Inst *winst(Mod *m, Resolve res, Thr *th, int *rc)
     for (i = 0; t < m->ntb; t++, i++)
         if (!(in->tb[t] = tnew(m->tb[i].min, m->tb[i].max, m->tb[i].ty)))
             rbad("out of memory");
-    for (i = 0; mm < m->nmm; mm++, i++)
+    for (i = 0; mm < m->nmm; mm++, i++) {
         if (!(in->mm[mm] = mnew(m->mm[i].min, m->mm[i].max)))
             rbad("out of memory");
+        in->mm[mm]->shared = m->mm[i].shared;
+    }
     for (i = 0; g < m->ngl; g++, i++) {
         in->gl[g] = (Glo *)wmem(sizeof(Glo));
         in->gl[g]->ty = m->gl[i].ty; in->gl[g]->mut = m->gl[i].mut;
@@ -107,6 +162,8 @@ Inst *winst(Mod *m, Resolve res, Thr *th, int *rc)
             cval(in, e->e + j, v); in->elv[i][j] = v[0];
         }
     }
+    for (i = 0; i < m->ngl; i++) if (in->gl[i]->ty == T_EXN) nogc = 1;
+    for (i = 0; i < m->ntb; i++) if (in->tb[i]->ty == T_EXN) nogc = 1;
     *rc = 2;
     for (i = 0; i < m->nel; i++) {
         e = m->el + i;

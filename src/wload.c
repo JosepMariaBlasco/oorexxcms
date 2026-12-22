@@ -109,17 +109,19 @@ static u32 rcnt(void)                    /* a count: one byte each */
     if (n > (u32)(re - rp)) rbad("unexpected end");
     return n;
 }
-static void rlim(u32 *lo, u32 *hi, u32 cap, char *msg)
+static int rlim(u32 *lo, u32 *hi, u32 cap, char *msg, int shok)
 {
     u32 f = r8();
-    if (f > 1) rbad("malformed limits flags");
+    if (f > 1 && (!shok || f > 3)) rbad("malformed limits flags");
+    if (f == 2) rbad("shared memory must have maximum");
     *lo = ru(); *hi = f & 1 ? ru() : NOMAX;
     if (*lo > cap || ((f & 1) && *hi > cap)) rbad(msg);
     if (*hi < *lo) rbad("size minimum must not be greater than maximum");
+    return f == 3;
 }
-#define LTAB(a, b) rlim(a, b, 0xFFFFFFFFu, "table size")
+#define LTAB(a, b) rlim(a, b, 0xFFFFFFFFu, "table size", 0)
 #define LMEM(a, b) rlim(a, b, 65536u, \
-    "memory size must be at most 65536 pages (4GiB)")
+    "memory size must be at most 65536 pages (4GiB)", 1)
 static u8 gtype(Mod *m, u32 i, u8 *mut)
 {
     u32 k;
@@ -164,6 +166,23 @@ static void rcex(Mod *m, Cex *x, u8 want)
     }
     if (n != 1 || t != want) rbad("type mismatch");
 }
+static u32 rtag(Mod *m)
+{
+    u32 t;
+    if (r8()) rbad("malformed tag attribute");
+    t = ru(); if (t >= m->nty) rbad("unknown type");
+    if (m->ty[t].nr) rbad("non-empty tag result type");
+    return t;
+}
+u32 wgtag(Mod *m, u32 i)                 /* the type of a tag */
+{
+    u32 k;
+    if (i >= m->ntg) rbad("unknown tag");
+    if (i >= m->xim) return m->tgt[i - m->xim];
+    for (k = 0; k < m->nim; k++)
+        if (m->im[k].kind == K_TAG && !i--) break;
+    return m->im[k].min;
+}
 static void rimps(Mod *m)
 {
     u32 i, n = rcnt(), t; Imp *p;
@@ -175,14 +194,17 @@ static void rimps(Mod *m)
         case K_FUN: t = ru(); if (t >= m->nty) rbad("unknown type");
                     p->ty = m->ty + t; p->min = t; m->fim++; break;
         case K_TAB: p->vt = rrt(); LTAB(&p->min, &p->max); m->tim++; break;
-        case K_MEM: LMEM(&p->min, &p->max); m->mim++; break;
+        case K_MEM: p->shared = LMEM(&p->min, &p->max); m->mim++; break;
         case K_GLO: p->vt = rvt(); p->mut = (u8)r8();
                     if (p->mut > 1) rbad("malformed mutability");
                     m->gim++; break;
+        case K_TAG: p->min = rtag(m); p->ty = m->ty + p->min;
+                    m->xim++; break;
         default: rbad("malformed import kind");
         }
     }
     m->nfn = m->fim; m->ntb = m->tim; m->nmm = m->mim; m->ngl = m->gim;
+    m->ntg = m->xim;
 }
 u8 wttype(Mod *m, u32 i)
 {
@@ -277,7 +299,8 @@ static void rsec(Mod *m, u32 id)
         break;
     case 5:
         n = rcnt(); m->mm = (Lim *)wmem(n * sizeof(Lim)); m->nmm += n;
-        for (i = 0; i < n; i++) LMEM(&m->mm[i].min, &m->mm[i].max);
+        for (i = 0; i < n; i++)
+            m->mm[i].shared = (u8)LMEM(&m->mm[i].min, &m->mm[i].max);
         break;
     case 6:
         n = rcnt(); m->gl = (Gdef *)wmem(n * sizeof(Gdef));
@@ -287,6 +310,10 @@ static void rsec(Mod *m, u32 id)
             rcex(m, &m->gl[i].x, m->gl[i].ty);
             m->ngl++;
         }
+        break;
+    case 13:
+        n = rcnt(); m->tgt = (u32 *)wmem(n * 4); m->ntg += n;
+        for (i = 0; i < n; i++) m->tgt[i] = rtag(m);
         break;
     case 7:
         n = rcnt(); m->ex = (Exp *)wmem(n * sizeof(Exp)); m->nex = n;
@@ -298,6 +325,7 @@ static void rsec(Mod *m, u32 id)
             case K_TAB: if (x->ix >= m->ntb) rbad("unknown table"); break;
             case K_MEM: if (x->ix >= m->nmm) rbad("unknown memory"); break;
             case K_GLO: if (x->ix >= m->ngl) rbad("unknown global"); break;
+            case K_TAG: if (x->ix >= m->ntg) rbad("unknown tag"); break;
             default: rbad("malformed export kind");
             }
             for (j = 0; j < i; j++)
@@ -332,7 +360,7 @@ Mod *wload(u8 *p, u32 n, int check)
 {
     Mod *m; u8 *end; volatile int last = 0; int ord; u32 id, k;
     volatile int code = 0, decl = 0; volatile u32 i;
-    static char order[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 10 };
+    static char order[] = { 0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 11, 6 };
     if (setjmp(rjb)) return 0;
     m = (Mod *)wmem(sizeof(Mod)); m->buf = p; m->len = n; m->start = -1;
     rp = p; re = end = p + n;
@@ -347,7 +375,7 @@ Mod *wload(u8 *p, u32 n, int check)
         if (k > (u32)(end - rp)) rbad("unexpected end");
         re = rp + k;
         if (!id) { rstr(); rp = re; re = end; continue; }
-        if (id > 12) rbad("malformed section id");
+        if (id > 13) rbad("malformed section id");
         ord = order[id];
         if (ord <= last) rbad("unexpected content after last section");
         last = ord;
@@ -375,6 +403,9 @@ Mod *wload(u8 *p, u32 n, int check)
     if (m->hasdc && m->ndc != m->nda)
         rbad("data count and data section have inconsistent lengths");
     if (m->nmm > 1) rbad("multiple memories");
+    for (i = 0; i < m->nim; i++) if (m->im[i].shared) m->shared = 1;
+    for (i = 0; i < m->nmm - m->mim; i++)
+        if (m->mm[i].shared) m->shared = 1;
     if (!decl) m->decl = (u8 *)wmem(m->nfn + 1);
     if (check)
         for (i = 0; i < m->nfn - m->fim; i++)

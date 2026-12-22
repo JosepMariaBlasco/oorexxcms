@@ -10,4 +10,5 @@ W rs64(void);
 u32 rf32(void);
 u8 rvt(void);
 u8 wgtype(Mod *m, u32 i, u8 *mut);
+u32 wgtag(Mod *m, u32 i);
 u8 wttype(Mod *m, u32 i);

@@ -8,6 +8,7 @@ typedef struct {
     u8 op, unre, live; int nin, nout; u8 *in, *out;
     int h, hc;                           /* values and cells below */
     u32 loop, fix, elfix;                /* chains, position + 1 */
+    int tr;                              /* its handler, or -1 */
 } Ctl;
 static Mod *cm;
 static Type *cft;
@@ -17,7 +18,8 @@ static int ch, chmax;                    /* cells now, and at most */
 static int live, gen;
 static u16 *cb; static u32 cn, cmaxn;
 static u8 *lt; static u32 *lo; static u32 nlt, mlt;   /* locals */
-static u8 vtb[] = { T_I32, T_I64, T_F32, T_F64, T_FUN, T_EXT };
+static u8 vtb[] = { T_I32, T_I64, T_F32, T_F64, T_FUN, T_EXT, T_EXN };
+static Try *trs; static int ntr, mtr;
 #define UNK 0
 
 static void *grow(void *p, u32 n)
@@ -69,7 +71,7 @@ static void enter(int op, u8 *in, int nin, u8 *out, int nout)
     c = ct + nct++;
     c->op = (u8)op; c->unre = 0; c->live = (u8)live;
     c->in = in; c->nin = nin; c->out = out; c->nout = nout;
-    c->h = nvt; c->hc = ch; c->loop = cn; c->fix = c->elfix = 0;
+    c->h = nvt; c->hc = ch; c->loop = cn; c->fix = c->elfix = 0; c->tr = -1;
     pushn(in, nin);
 }
 static void dead(void)
@@ -222,6 +224,38 @@ static void prefix(void)
     }
     pop(T_I32); pop(T_I32); pop(T_I32);
 }
+/* from 1E, by the last three bits of the distance to 1E mod 7 */
+static u8 aty[] = { T_I32, T_I64, T_I32, T_I32, T_I64, T_I64, T_I64 };
+static u8 asz[] = { 2, 3, 0, 1, 0, 1, 2 };
+static u32 amarg(int sz)
+{
+    u32 a = ru();
+    if (a >= 32) rbad("malformed memop flags");
+    if (a != (u32)sz) rbad("atomic alignment must be natural");
+    return ru();
+}
+static void atom(void)
+{
+    u32 op = ru(), a; int k; u8 t;
+    if (op == 3) { zero(); return; }
+    if (op > 0x4E || (op > 3 && op < 0x10)) rbad("illegal opcode");
+    needm();
+    if (op < 3) {
+        a = amarg(op == 2 ? 3 : 2);
+        if (op) { pop(T_I64); pop(op == 2 ? T_I64 : T_I32); }
+        else pop(T_I32);
+        pop(T_I32); push(T_I32);
+    } else {
+        k = (int)(op - 0x10) % 7; t = aty[k]; a = amarg(asz[k]);
+        if (op < 0x17) { pop(T_I32); push(t); }
+        else if (op < 0x1E) { pop(t); pop(T_I32); }
+        else {
+            pop(t); if (op >= 0x48) pop(t);
+            pop(T_I32); push(t);
+        }
+    }
+    eop(O_ATOM, op); e2(a);
+}
 static void brtab(void)
 {
     u32 n = ru(), i, d; Ctl *c; int ar = -1, k, x, f, at; u8 *t;
@@ -240,6 +274,39 @@ static void brtab(void)
         }
     }
     dead();
+}
+static int trycat(int hc)                /* the clauses of a try_table */
+{
+    u32 n = ru(), i, tag, at; Try *h; Cat *c = 0; Ctl *l; Type *t; int k, j;
+    int nv = nvt, h0 = ch, r; u32 over = 0; u8 *w; int nw;
+    if (n > (u32)(re - rp)) rbad("unexpected end");
+    if (live && gen) c = (Cat *)wmem(n * sizeof(Cat));
+    if (n) { e1(O_BR); over = cn; e2(0); }
+    for (i = 0; i < n; i++) {
+        k = (int)r8(); if (k > 3) rbad("malformed catch clause");
+        tag = 0; t = 0;
+        if (k < 2) { tag = ru(); t = cm->ty + wgtag(cm, tag); }
+        l = label(ru());
+        at = cn;
+        if (t) pushn(t->p, t->np);
+        if (k & 1) push(T_EXN);
+        w = ltyp(l, &nw);
+        if (nw != (t ? t->np : 0) + (k & 1)) rbad("type mismatch");
+        for (j = 0; j < nw; j++)
+            if (vt[nv + j] != w[j]) rbad("type mismatch");
+        branch(l);
+        nvt = nv; ch = h0;
+        if (c) { c[i].kind = (u8)k; c[i].tag = tag; c[i].at = at; }
+    }
+    if (!c) return -1;
+    if (n) { cb[over] = (u16)(cn >> 16); cb[over + 1] = (u16)cn; }
+    if (ntr == mtr) {
+        mtr = mtr ? mtr * 2 : 16;
+        trs = (Try *)grow(trs, (u32)mtr * sizeof(Try));
+    }
+    r = ntr++; h = trs + r;
+    h->from = cn; h->to = 0; h->hc = hc; h->n = (int)n; h->c = c;
+    return r;
 }
 static void body(void)
 {
@@ -272,12 +339,23 @@ static void body(void)
             if (op == 4) pop(T_I32);
             popn(in, nin);
             enter(op, in, nin, out, nout);
+            if (op == 3 && cm->shared) e1(O_LOOP);
             if (op == 4) {
                 c = ct + nct - 1; e1(O_BRZ);
                 if (live && gen) c->elfix = cn + 1;
                 e2(0);
             }
             break;
+        case 0x1F:
+            btype(&in, &nin, &out, &nout);
+            popn(in, nin);
+            f = trycat(ch);
+            enter(op, in, nin, out, nout);
+            ct[nct - 1].tr = f; break;
+        case 0x08:
+            a = ru(); ty = cm->ty + wgtag(cm, a); popn(ty->p, ty->np);
+            e1(O_THROW); e2(a); dead(); break;
+        case 0x0A: pop(T_EXN); e1(O_THREF); dead(); break;
         case 0x05:
             c = ct + nct - 1;
             if (c->op != 4) rbad("else without if");
@@ -297,6 +375,7 @@ static void body(void)
                     c->out ? c->out : vtb, c->nin)) rbad("type mismatch");
                 patch(c->elfix);
             }
+            if (c->tr >= 0) trs[c->tr].to = cn;
             patch(c->fix); live = c->live; ch = c->hc;
             pushn(c->out, c->nout); nct--;
             if (!nct) e1(O_RET);
@@ -328,6 +407,23 @@ static void body(void)
             ty = cm->ty + a; f = ru();
             if (wttype(cm, f) != T_FUN) rbad("type mismatch");
             pop(T_I32); call(ty); e1(O_CALLI); e2(a); e1(f); break;
+        case 0x12: case 0x13:
+            a = ru(); f = 0;
+            if (op == 0x12) {
+                if (a >= cm->nfn) rbad("unknown function");
+                ty = cm->ty + cm->fty[a];
+            } else {
+                if (a >= cm->nty) rbad("unknown type");
+                ty = cm->ty + a; f = ru();
+                if (wttype(cm, f) != T_FUN) rbad("type mismatch");
+                pop(T_I32);
+            }
+            if (ty->nr != cft->nr || memcmp(ty->r, cft->r, ty->nr))
+                rbad("type mismatch");
+            popn(ty->p, ty->np);
+            e1(op == 0x12 ? O_RCALL : O_RCALI); e2(a);
+            if (op == 0x13) e1(f);
+            dead(); break;
         case 0x1A:
             f = ch; popany(); if (live) eop(O_DROP, f - ch); break;
         case 0x1B:
@@ -381,6 +477,7 @@ static void body(void)
                    if (!cm->decl[a]) rbad("undeclared function reference");
                    push(T_FUN); e1(O_RFUN); e2(a); break;
         case 0xFC: prefix(); break;
+        case 0xFE: atom(); break;
         default: rbad("illegal opcode");
         }
     }
@@ -401,7 +498,7 @@ int wcomp(Mod *m, u32 fi, Fn *f)
     if (setjmp(rjb)) { memcpy(&rjb, &old, sizeof old); return 0; }
     cm = m; cft = m->ty + m->fty[fi + m->fim];
     rp = m->bod[fi]; re = m->ben[fi];
-    nct = nvt = ch = chmax = 0; cn = 0; nlt = 0; live = 1; gen = f != 0;
+    nct = nvt = ch = chmax = ntr = 0; cn = 0; nlt = 0; live = 1; gen = f != 0;
     for (i = 0; i < (u32)cft->np; i++) addl(cft->p[i], &at);
     n = ru(); tot = 0;
     for (i = 0; i < n; i++) {
@@ -414,6 +511,8 @@ int wcomp(Mod *m, u32 fi, Fn *f)
     if (f) {
         f->code = (u16 *)wmem(cn * sizeof(u16));
         memcpy(f->code, cb, cn * sizeof(u16));
+        f->ntr = ntr; f->tr = (Try *)wmem((u32)ntr * sizeof(Try));
+        if (ntr) memcpy(f->tr, trs, (u32)ntr * sizeof(Try));
         f->ncode = cn; f->nloc = (int)at; f->maxst = chmax;
     }
     memcpy(&rjb, &old, sizeof old);

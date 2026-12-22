@@ -61,7 +61,10 @@ int main(int argc, char **argv)
         printf("WSM005E The module has no _start\n"); return 36;
     }
     wexport(in, m->ex[i].nam.s, m->ex[i].nam.n, &x);
-    rc = wcall(t, x.f, 0, 0);
-    if (rc == R_TRAP) { printf("WSM006E Trap: %s\n", t->msg); return 40; }
+    rc = wenter(t, x.f, 0);
+    if (!rc) rc = wsched(t);
+    if (rc == R_TRAP || rc == R_THROW) {
+        printf("WSM006E Trap: %s\n", t->msg); return 40;
+    }
     return wexit;
 }

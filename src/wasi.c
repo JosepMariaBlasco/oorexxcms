@@ -132,7 +132,7 @@ static int clockt(Thr *t, Fn *f, cell *a)
 {
     Mem *m = mof(t); W x;                /* id, precision (2), address */
     (void)f; NEED(a[3], 8)
-    x = mul64(mk64(0, (u32)time(0)), mk64(0, 1000000000u));
+    x = wnow();
     p32(m, a[3], x.l); p32(m, a[3] + 4, x.h);
     RET(0)
 }
@@ -147,7 +147,28 @@ static int randget(Thr *t, Fn *f, cell *a)   /* not for secrets */
     }
     RET(0)
 }
-static int yield(Thr *t, Fn *f, cell *a) { (void)t; (void)f; RET(0) }
+static int yield(Thr *t, Fn *f, cell *a)
+{ (void)f; t->quant = 0; RET(0) }
+static int poll(Thr *t, Fn *f, cell *a)  /* clocks: the first to come */
+{
+    Mem *m = mof(t); u32 i, p; W w, best; u8 b[32]; int any = 0;
+    (void)f; NEED(a[0], a[2] * 48) NEED(a[1], a[2] * 32) NEED(a[3], 4)
+    best = mk64(0, 0);
+    for (i = 0; i < a[2]; i++) {
+        p = a[0] + i * 48; mget(m, p + 8, b, 1);
+        if (b[0]) continue;
+        w.l = g32(m, p + 24); w.h = g32(m, p + 28);
+        if (g32(m, p + 40) & 1) {        /* an hour, not a time */
+            W n = wnow(); w = LTU(n, w) ? sub64(w, n) : mk64(0, 0);
+        }
+        if (!any || LTU(w, best)) { best = w; any = 1;
+            memset(b, 0, 32); mget(m, p, b, 8); }
+    }
+    if (!any) RET(ENOSYS)
+    mput(m, a[1], b, 32); p32(m, a[3], 1);
+    a[0] = 0;
+    { static cell none; return wwait(t, 0, 0, best, &none); }
+}
 static int nosys(Thr *t, Fn *f, cell *a) { (void)t; (void)f; RET(ENOSYS) }
 static struct { char *n; Host h; } tab[] = {
     { "fd_write", fdwrite }, { "fd_read", fdread },
@@ -156,10 +177,25 @@ static struct { char *n; Host h; } tab[] = {
     { "proc_exit", pexit }, { "fd_fdstat_get", fdstat },
     { "fd_seek", fdseek }, { "fd_close", fdclose },
     { "fd_prestat_get", prestat }, { "clock_time_get", clockt },
-    { "random_get", randget }, { "sched_yield", yield }, { 0, nosys } };
+    { "random_get", randget }, { "sched_yield", yield },
+    { "poll_oneoff", poll }, { 0, nosys } };
+static int spawn(Thr *t, Fn *f, cell *a)
+{ (void)f; a[0] = (u32)wspawn(t, t->fr[t->nf - 1].f->in, a[0]);
+  return R_OK; }
 int wasires(Imp *im, Ext *x)
 {
     int i;
+    if (im->kind == K_MEM) {             /* env.memory, of the threads */
+        memset(x, 0, sizeof *x); x->kind = K_MEM;
+        x->m = mnew(im->min, im->max);
+        if (x->m) x->m->shared = im->shared;
+        return x->m != 0;
+    }
+    if (im->kind == K_FUN && sameas(im->mod.s, im->mod.n, "wasi") &&
+        sameas(im->nam.s, im->nam.n, "thread-spawn")) {
+        memset(x, 0, sizeof *x); x->kind = K_FUN;
+        x->f = wfnew(im->ty, spawn, 0); return 1;
+    }
     if (im->kind != K_FUN ||
         !sameas(im->mod.s, im->mod.n, "wasi_snapshot_preview1")) return 0;
     for (i = 0; tab[i].n && !sameas(im->nam.s, im->nam.n, tab[i].n); i++) ;

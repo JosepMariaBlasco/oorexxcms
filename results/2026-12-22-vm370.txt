@@ -1,4 +1,8 @@
 Official tests on CMS: VM/370 Community Edition V1R1.2, Hercules 3.13, GCC 3.2.3 -O1, 22 December 2026
+Core, exceptions (eh), threads (thr) and tail calls (tail). The 9 that fail do not apply:
+6 of try_table use typed references (another proposal), and 3 of imports ask for a rule
+that WebAssembly 2.0 removed (one table at most). tag.wast is left out: it needs the
+types of the garbage collection proposal.
 address script a: 259 good, 0 bad
 align script a: 110 good, 0 bad
 binaryle script a: 91 good, 0 bad
@@ -15,6 +19,9 @@ const script a: 702 good, 0 bad
 conversi script a: 619 good, 0 bad
 custom script a: 11 good, 0 bad
 data script a: 61 good, 0 bad
+ehthrow script a: 13 good, 0 bad
+ehthrowr script a: 22 good, 0 bad
+ehtrytab script a: 64 good, 6 bad
 elem script a: 96 good, 0 bad
 endianne script a: 69 good, 0 bad
 exports script a: 96 good, 0 bad
@@ -77,14 +84,20 @@ tablegro script a: 50 good, 0 bad
 tableini script a: 779 good, 0 bad
 tableset script a: 26 good, 0 bad
 tablesiz script a: 39 good, 0 bad
-token script a: 35 good, 0 bad
-tokens script a: 36 good, 0 bad
-traps script a: 1 good, 0 bad
-type script a: 64 good, 0 bad
-unreacha script a: 118 good, 0 bad
-unreache script a: 7 good, 0 bad
-unreach1 script a: 50 good, 0 bad
-unwind script a: 176 good, 0 bad
+tailretu script a: 44 good, 0 bad
+tailret1 script a: 64 good, 0 bad
+thratomi script a: 297 good, 0 bad
+threxpor script a: 88 good, 0 bad
+thrimpor script a: 131 good, 3 bad
+thrmemor script a: 76 good, 0 bad
+tokens script a: 35 good, 0 bad
+traps script a: 36 good, 0 bad
+type script a: 1 good, 0 bad
+unreacha script a: 64 good, 0 bad
+unreache script a: 118 good, 0 bad
+unreach1 script a: 7 good, 0 bad
+unwind script a: 50 good, 0 bad
 utf8cust script a: 176 good, 0 bad
 utf8impo script a: 176 good, 0 bad
-total: 27289 good, 0 bad
+utf8imp1 script a: 176 good, 0 bad
+total: 28088 good, 9 bad

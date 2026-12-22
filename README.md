@@ -8,13 +8,16 @@ ooRexx compiled to WebAssembly already exists.
 
 ## State
 
-The core works, **on CMS too**: WebAssembly 2.0 without SIMD, decoding, validation
-and execution. It passes the official tests of that version, 27,289 of 27,289
-(`WebAssembly/testsuite` b25bf82; those of the text format do not apply):
+It works, **on CMS too**: WebAssembly 2.0 without SIMD, with exceptions (`try_table`,
+`throw_ref`), tail calls, atomic operations and pseudo-threads. The official tests:
 
-- on VM/370 Community Edition V1R1.2, under Hercules, compiled there with its
-  GCC 3.2.3 (`results/2026-12-22-vm370.txt`);
-- on Linux, x86-64 and an emulated big-endian machine (s390x, with qemu).
+| | good | |
+|---|---|---|
+| Core | 27,289 of 27,289 | `WebAssembly/testsuite` b25bf82; without the text format |
+| Exceptions, threads, tail calls | 799 of 808 | the other 9 do not apply: `results/2026-12-22-vm370.txt` |
+
+The same results on VM/370 Community Edition V1R1.2 (under Hercules, compiled there with
+its GCC 3.2.3) and on Linux, x86-64 and an emulated big-endian machine (s390x, qemu).
 
 The command is `WASM name [arguments]`, and runs `NAME WASM`: programs of the console,
 with a small part of WASI preview 1 (`src/wasi.c`: console, arguments, clock, random
@@ -29,7 +32,7 @@ Hola, Sam. ¿Qué tal? Esto es WebAssembly.
 Ready; T=0.11/0.12 18:33:34
 ```
 
-Not yet: threads and atomics, exceptions, files.
+Not yet: files.
 
 ## Design
 
@@ -41,8 +44,11 @@ Not yet: threads and atomics, exceptions, files.
 - **Validation and translation at once** (`src/wcomp.c`): each function becomes
   internal code in units of 16 bits, the first time it is called.
 - **WebAssembly calls never use the C stack** (`src/wexec.c`): all the state of a
-  thread is in a structure of its own. That is what will make pseudo-threads and
-  exceptions possible.
+  thread is in a structure of its own.
+- **Pseudo-threads** (`src/wsched.c`): each thread runs a number of loops, and then the
+  next one. An atomic operation is any operation, and an execution can be repeated.
+  `examples/hilos.wat` has three of them.
+- **Exceptions** are looked for in a list of frames (`raise`, in `src/wexec.c`).
 - **Storage on demand** (`src/wmem.c`): a memory of 64 MB may be declared on a
   machine of 16; only what is touched is asked for.
 - **Memory in the machine's word order:** on a big-endian machine byte A of the
@@ -56,6 +62,7 @@ Not yet: threads and atomics, exceptions, files.
 | `src/wload.c`, `src/wcomp.c` | decoding; validation and translation |
 | `src/winst.c`, `src/wmem.c` | instances; memory and tables |
 | `src/wexec.c` | the interpreter |
+| `src/watom.c`, `src/wsched.c` | atomic operations; pseudo-threads |
 | `src/w64.c`, `src/wfloat.c` | arithmetic |
 | `src/wasi.c`, `src/wcode.c`, `src/wmain.c` | WASI; code pages; the `WASM` command |
 | `examples/` | programs in C, and compiled |
@@ -79,11 +86,11 @@ python3 tests/spec2txt.py -c file.json             # scripts as cards
 
 GCC W64 (CSECT CMS PARM O1                         # and the others
 GLOBAL TXTLIB GCCRES
-LOAD WSPEC W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC
+LOAD WSPEC W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WASI
 GENMOD WSPEC
 WSPEC I32 SCRIPT A
 
-LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WASI
+LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WASI
 GENMOD WASM
 WASM HOLA
 ```
