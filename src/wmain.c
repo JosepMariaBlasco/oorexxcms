@@ -1,8 +1,10 @@
-/* WASM/CMS: the WASM command. WASM name [arguments] runs NAME WASM */
+/* WASM/CMS: the WASM command. WASM [(types)] name [arguments] runs NAME
+   WASM. TYPES: more filetypes of binary files, WASM (DAT PIC) NAME */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "wasm.h"
+#include "wfile.h"
 static u32 leb(u8 *p, u32 *i, u32 n)
 {
     u32 v = 0; int s = 0;
@@ -43,7 +45,16 @@ static u8 *slurp(char *name, u32 *len)
 }
 int main(int argc, char **argv)
 {
-    u8 *p; u32 n; Mod *m; Inst *in; Thr *t; int rc; Ext x; u32 i;
+    u8 *p; u32 n; Mod *m; Inst *in; Thr *t; int rc, e; Ext x; u32 i;
+    if (argc > 1 && argv[1][0] == '(') {
+        char *q = argv[1] + 1, *z;
+        for (;;) {
+            z = strchr(q, ')'); if (z) *z = 0;
+            wbinty(q); argc--; argv++;
+            if (z || argc < 2) break;
+            q = argv[1];
+        }
+    }
     if (argc < 2) {
         printf("WSM001E No module specified\n"); return 24;
     }
@@ -63,8 +74,10 @@ int main(int argc, char **argv)
     wexport(in, m->ex[i].nam.s, m->ex[i].nam.n, &x);
     rc = wenter(t, x.f, 0);
     if (!rc) rc = wsched(t);
+    e = wfend();
+    if (e) printf("WSM007E A file could not be written: error %d\n", e);
     if (rc == R_TRAP || rc == R_THROW) {
         printf("WSM006E Trap: %s\n", t->msg); return 40;
     }
-    return wexit;
+    return e && !wexit ? 20 : wexit;
 }

@@ -19,9 +19,17 @@ It works, **on CMS too**: WebAssembly 2.0 without SIMD, with exceptions (`try_ta
 The same results on VM/370 Community Edition V1R1.2 (under Hercules, compiled there with
 its GCC 3.2.3) and on Linux, x86-64 and an emulated big-endian machine (s390x, qemu).
 
-The command is `WASM name [arguments]`, and runs `NAME WASM`: programs of the console,
-with a small part of WASI preview 1 (`src/wasi.c`: console, arguments, clock, random
-numbers, exit; no files yet). Text is converted between UTF-8 and EBCDIC (1047).
+**And ooRexx runs on it**, since 22 December 2026: trunk r14248, compiled to WebAssembly
+(`oorexx/`), with `rexx.img` and its programs as CMS files:
+
+```
+wasm rexx hola.rex
+Hola 0.333333333
+Ready; T=2.17/2.33 19:35:13
+```
+
+The command is `WASM [(types)] name [arguments]`, and runs `NAME WASM`: programs of the
+console and files, with a part of WASI preview 1 (`src/wasi.c`, `src/wfile.c`). Text is converted between UTF-8 and EBCDIC (1047).
 
 ```
 wasm hola uno dos
@@ -32,7 +40,23 @@ Hola, Sam. ¿Qué tal? Esto es WebAssembly.
 Ready; T=0.11/0.12 18:33:34
 ```
 
-Not yet: files.
+Not yet: listing directories (`fd_readdir`: `SysFileTree`), commands, and Error 11 when a
+recursion is too deep (the program ends with a trap: about 300 internal calls work).
+
+## Files
+
+- A program sees one directory, `/`, with the disks inside: `/b/hola.rex` is `HOLA REX B`;
+  `hola.rex`, the first in the search order, and a new one goes to A.
+- Names: eight and eight letters, digits and `+ - _ :`, with a dot between them; what is
+  the same in every EBCDIC (not `$ # @`). Any other name does not exist, or is an error.
+- **Text**, unless the filetype is one of a list (`btype`, in `src/wfile.c`; more with
+  `WASM (DAT PIC) NAME`): each record is a line, EBCDIC 1047 to UTF-8; what is not in
+  Latin-1 is written as SUB (X'3F'). An empty line is a record with one blank. In files
+  with format F the blanks at the end go.
+- A file is read whole when it is opened and written when it is closed: to `WASMCMS CMSUT1`
+  first (a binary, `WASMCMS` and its own type), and then renamed. If the program is
+  killed, what was not closed is lost. CMS has no empty files: they are not kept.
+- A binary that came in cards has a filling at the end: `WASM TRIM name length`.
 
 ## Design
 
@@ -64,8 +88,10 @@ Not yet: files.
 | `src/wexec.c` | the interpreter |
 | `src/watom.c`, `src/wsched.c` | atomic operations; pseudo-threads |
 | `src/w64.c`, `src/wfloat.c` | arithmetic |
-| `src/wasi.c`, `src/wcode.c`, `src/wmain.c` | WASI; code pages; the `WASM` command |
+| `src/wasi.c`, `src/wfile.c` | WASI; files |
+| `src/wcode.c`, `src/wmain.c` | code pages; the `WASM` command |
 | `examples/` | programs in C, and compiled |
+| `oorexx/` | compiling ooRexx for it |
 | `cms/` | preparing and sending the sources |
 | `tests/` | the runner of the official tests |
 
@@ -88,14 +114,29 @@ python3 tests/spec2txt.py -c file.json             # scripts as cards
 
 GCC W64 (CSECT CMS PARM O1                         # and the others
 GLOBAL TXTLIB GCCRES
-LOAD WSPEC W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WASI
+LOAD WSPEC W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WASI
 GENMOD WSPEC
 WSPEC I32 SCRIPT A
 
-LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WASI
+LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WASI
 GENMOD WASM
 WASM HOLA
 ```
+
+## ooRexx
+
+`oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
+host, two functions of its hosted layer (`wasmcms.c`: threads' stacks of 256 KB, and `CMS`
+in `PARSE SOURCE`), and one patch, `small-heap.patch`: the first allocation of objects,
+which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. Then, with
+`cms/send.py -b` and `READCARD`:
+
+```
+WASM TRIM REXX.IMG 1387252                         (the length of rexx.img)
+WASM REXX HOLA.REX
+```
+
+Programs to try, in `tests/oorexx/`; what they give, in `results/2026-12-22-oorexx.txt`.
 
 ## License
 

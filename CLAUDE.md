@@ -24,7 +24,8 @@ matter to CMS. Expected: 27,289 good in `js`; in the others only the 9 failures 
 
 ## Next
 
-Files in WASI; then ooRexx, compiled with WASI and small stacks. Look for prior art
+Speed (a loop of 100,000 and 5,000 strings: 53 s of CPU under Hercules);
+`fd_readdir`; Error 11 instead of a trap (`orxWasmNativeStackLow`); commands. Look for prior art
 (the lists of VM/370 and Hercules) before announcing anything as the first.
 
 ## Git

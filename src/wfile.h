@@ -1,0 +1,42 @@
+/* WASM/CMS: files, between wfile.c and wasi.c */
+#define E_BADF 8
+#define E_BUSY 10
+#define E_EXIST 20
+#define E_FBIG 22
+#define E_INVAL 28
+#define E_IO 29
+#define E_ISDIR 31
+#define E_MFILE 33
+#define E_LONG 37
+#define E_NOENT 44
+#define E_NOMEM 48
+#define E_NOSPC 51
+#define E_NOSYS 52
+#define E_NOTDIR 54
+#define E_NOTSUP 58
+#define E_ROFS 69
+#define E_SPIPE 70
+#define E_XDEV 75
+#define NFIL 40
+#define P_FILE 1
+#define P_DIR 2
+#define O_CRE 1
+#define O_EXC 4
+#define O_TRU 8
+#define O_APP 16
+#define O_RD 32
+#define O_WR 64
+typedef struct { int fmt; u32 lrecl, recs, mtime; } Finfo;
+typedef struct Node Node;                /* a file, in storage */
+struct Node { char id[19]; u8 bin, dirty, gone, all; int refs;
+              u8 *b; u32 len, cap, mtime; Node *next; };
+typedef struct { int kind, fl; Node *d; u32 pos; char disk; } Fil;
+extern Fil fils[NFIL];                   /* 3 is "/" */
+int wpath(u8 *s, u32 n, char *id);
+int wfstat(char *id, u32 *len, u32 *mtime);
+int wfopen(char *id, int fl, int *fd);
+int wfclos(int fd);
+int wfwrit(int fd, Mem *m, u32 a, u32 n);
+u32 wfread(int fd, Mem *m, u32 a, u32 n);
+int wfunln(char *id);
+int wfren(char *a, char *b);

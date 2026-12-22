@@ -147,6 +147,8 @@ extern Thr *wthrs;                       /* all of them */
 int wasires(Imp *im, Ext *x);
 extern int wargc, wexit;
 extern char **wargv;
+void wbinty(char *s);                    /* wfile */
+int wfend(void);
 
 /* w64 */
 W mk64(u32 h, u32 l);

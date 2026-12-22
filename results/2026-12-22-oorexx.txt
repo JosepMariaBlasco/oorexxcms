@@ -1,0 +1,32 @@
+ooRexx trunk r14248 on WASM/CMS, 22 December 2026
+VM/370 Community Edition V1R1.2, Hercules 3.13, virtual machine of 15360K.
+tests/oorexx/: the same output on Linux (x86-64) and on emulated s390x (hola, fich).
+
+wasm trim rexx.img 1387252
+rexx.img: 1387252 bytes
+Ready; T=0.45/0.63 19:35:09
+wasm rexx hola.rex
+Hola 0.333333333
+Ready; T=2.17/2.33 19:35:13
+wasm rexx fich.rex
+CMS COMMAND /fich.rex
+REXX-ooRexx_5.3.0(MT)_32-bit 6.07 22 Dec 2026
+existe: /datos.txt tam: 10
+[one]
+[]
+[last]
+1 primera
+2 segunda
+3 tercera
+READY: .
+0 0
+1,2,3
+error 42 Arithmetic overflow; divisor must not be zero.
+Ready; T=2.23/2.38 19:35:16
+wasm rexx carga.rex
+5.00007764E+9
+5000
+Ready; T=53.57/53.70 19:36:11
+
+Official tests after the change (x86-64 with sanitizers, and s390x): 27,289 of 27,289;
+exceptions, threads and tail calls, 799 of 808, the same 9.

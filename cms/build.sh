@@ -5,13 +5,13 @@
 # Usage: CMSPY=/path/to/cms.py cms/build.sh        (about two minutes)
 set -e
 cd "$(dirname "$0")/.."; T=$(mktemp -d)
-F="w64 wfloat wload wcomp wmem winst wexec wcode watom wsched wasi wmain wspec"
-O="w64 wfloat wload wcomp wmem winst wexec wcode watom wsched wasi"
+F="w64 wfloat wload wcomp wmem winst wexec wcode watom wsched wfile wasi wmain wspec"
+O="w64 wfloat wload wcomp wmem winst wexec wcode watom wsched wfile wasi"
 python3 cms/cards.py "$T" src/*.c tests/wspec.c; cp cms/o1.parm "$T"
 python3 cms/send.py $(for f in $F; do echo "$T/$f.c"; done) "$T/o1.parm"
-python3 cms/send.py -b examples/hilos.wasm examples/hola.wasm examples/primos.wasm
+python3 cms/send.py -b examples/hilos.wasm examples/hola.wasm examples/primos.wasm examples/trim.wasm
 A=(); for f in $F; do A+=("readcard $f c a"); done
-A+=("readcard o1 parm a"); for e in hilos hola primos; do A+=("readcard $e wasm a"); done
+A+=("readcard o1 parm a"); for e in hilos hola primos trim; do A+=("readcard $e wasm a"); done
 for f in $F; do A+=("gcc $f (csect cms parm o1"); done
 python3 -I "$CMSPY" "${A[@]}" "global txtlib gccres" "load wmain $O" "genmod wasm" \
   "load wspec $O" "genmod wspec" "wasm hola" "wasm hilos" "wasm primos 100000" > "$T/out"
