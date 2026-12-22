@@ -2,15 +2,31 @@
    waits or it finishes; then, the next */
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include "wasm.h"
+#if ('A' & 255) == 0xC1
+#include <stdio.h>
+#include <cmssys.h>
+#else
+#include <sys/time.h>
+#endif
 #define TURN 2000                        /* loops */
 #define TCELLS 32768u
 #define TFRAMES 2000
 #define NEVER 0xFFFFFFFFu
 Thr *wthrs; static u32 lasttid;
 W wnow(void)
-{ return mul64(mk64(0, (u32)time(0)), mk64(0, 1000000000u)); }
+{
+    u32 s, us;
+#if ('A' & 255) == 0xC1
+    W c, r;                              /* bit 51: a microsecond */
+    s = (u32)CMSclock(&c);
+    divu64(shr64(c, 12), mk64(0, 1000000u), &r); us = r.l;
+#else
+    struct timeval v;
+    gettimeofday(&v, 0); s = (u32)v.tv_sec; us = (u32)v.tv_usec;
+#endif
+    return add64(m32u(s, 1000000000u), mk64(0, us * 1000));
+}
 int wwait(Thr *t, Mem *m, u32 a, W ns, cell *r)
 {
     if (ns.h & 0x80000000u) t->until = mk64(NEVER, NEVER);

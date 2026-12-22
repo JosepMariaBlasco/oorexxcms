@@ -30,3 +30,9 @@ Ready; T=53.57/53.70 19:36:11
 
 Official tests after the change (x86-64 with sanitizers, and s390x): 27,289 of 27,289;
 exceptions, threads and tail calls, 799 of 808, the same 9.
+
+REXXCPS 2.2, the one of VM/370 CE (REXXCPS EXEC Y; for ooRexx, a copy with one unclosed
+quote closed, tests/oorexx/cps.rex), 10 measures of 30 iterations. The same Hercules, minutes apart.
+  bREXX 1.0.1, native           25,346 and 20,606 clauses per second (T=5.86, 7.60)
+  ooRexx 5.3.0 on WASM/CMS       5,044 clauses per second            (T=63.67)
+  (the same interpreter on Linux x86-64: 241,556)

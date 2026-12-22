@@ -136,6 +136,9 @@ WASM TRIM REXX.IMG 1387252                         (the length of rexx.img)
 WASM REXX HOLA.REX
 ```
 
+REXXCPS, 10 x 30, on the same Hercules: 5,044 clauses per second; bREXX, native, between
+20,606 and 25,346.
+
 Programs to try, in `tests/oorexx/`; what they give, in `results/2026-12-22-oorexx.txt`.
 
 ## License
