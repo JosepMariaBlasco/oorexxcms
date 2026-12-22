@@ -33,12 +33,12 @@ static void ss32(u8 *m, u32 a, u32 v)
 #define X16(v) ((u32)(int)((v) ^ 0x8000u) - 0x8000u)
 #define TRAP(s) { t->msg = s; goto trap; }
 /* the address: N bytes at the cell P plus the immediate */
-#define EA(p, n) { u32 o = U2(pc); pc += 2; a = (p) + o; \
-    if (a < o || ms < n || a > ms - n) goto oob; }
+#define EA(p, n) { b = U2(pc); pc += 2; a = (p) + b; \
+    if (a < b || ms < n || a > ms - n) { c = n; goto touch; } }
 #define SGNX(v) ((v) & 0x80000000u ? 0xFFFFFFFFu : 0)
 #define GW(x, k) { x.h = sp[k]; x.l = sp[(k) + 1]; }
 #define PW(k, x) { sp[k] = x.h; sp[(k) + 1] = x.l; }
-#define RMEM { if (in->m->nmm) { mb = in->mm[0]->d; ms = in->mm[0]->size; } \
+#define RMEM { if (in->m->nmm) { mb = in->mm[0]->d; ms = in->mm[0]->have; } \
     else { mb = 0; ms = 0; } }
 #define B32(e) { sp--; sp[-1] = (e); break; }
 #define X sp[-1]
@@ -59,6 +59,7 @@ int wrun(Thr *t, int base)
 frame:
     fr = t->fr + t->nf - 1; f = fr->f; in = f->in; fp = fr->fp;
     pc = fr->pc; sp = t->sp; RMEM
+loop:
     for (;;) switch (op = *pc++) {
     case O_TRAP: TRAP("unreachable")
     case O_BR: pc = f->code + U2(pc); break;
@@ -356,16 +357,19 @@ frame:
         a = in->dadrop[i] ? 0 : in->m->da[i].n;
         if (sp[1] > a || sp[2] > a - sp[1] || !INMEM(m, sp[0], sp[2]))
             goto oob;
-        mput(m, sp[0], in->m->da[i].d + sp[1], sp[2]); break;
+        if (!mneed(m, sp[0] + sp[2])) goto nomem;
+        mput(m, sp[0], in->m->da[i].d + sp[1], sp[2]); RMEM break;
     case O_DDROP: in->dadrop[*pc++] = 1; break;
     case O_MCOPY:
         sp -= 3; m = in->mm[0];
         if (!INMEM(m, sp[0], sp[2]) || !INMEM(m, sp[1], sp[2])) goto oob;
-        mcopy(m, sp[0], m, sp[1], sp[2]); break;
+        if (!mneed(m, sp[0] + sp[2]) || !mneed(m, sp[1] + sp[2])) goto nomem;
+        mcopy(m, sp[0], m, sp[1], sp[2]); RMEM break;
     case O_MFILL:
         sp -= 3; m = in->mm[0];
         if (!INMEM(m, sp[0], sp[2])) goto oob;
-        mfill(m, sp[0], sp[1] & 255, sp[2]); break;
+        if (!mneed(m, sp[0] + sp[2])) goto nomem;
+        mfill(m, sp[0], sp[1] & 255, sp[2]); RMEM break;
     case O_TINIT:
         i = pc[0]; tb = in->tb[pc[1]]; pc += 2; sp -= 3;
         a = in->eldrop[i] ? 0 : in->m->el[i].n;
@@ -387,8 +391,18 @@ frame:
         break;
     default: TRAP("internal error: unknown code")
     }
+touch:                                   /* does it exist, but not yet? */
+    if (a >= b && INMEM(in->mm[0], a, c)) {
+        if (!mneed(in->mm[0], a + c)) goto nomem;
+        RMEM pc -= 3;                    /* and again */
+        if (op >= 0x36) sp += op == 0x36 || op == 0x3A || op == 0x3B
+                              ? 2 : 3;
+        goto loop;
+    }
 oob:
-    t->msg = TOOB;
+    t->msg = TOOB; goto trap;
+nomem:
+    t->msg = "out of storage";
 trap:
     fr->pc = pc; t->sp = sp;
     return R_TRAP;

@@ -3,24 +3,35 @@
 #include <string.h>
 #include "wasm.h"
 #include "wread.h"
+#define CHUNK 0x10000u
+u32 wmaxm = BX ? 0x800000u : 0xFFFF0000u;
+int mneed(Mem *m, u32 end)
+{
+    u32 k; u8 *p;
+    if (end <= m->have) return 1;
+    if (end > wmaxm) return 0;
+    k = m->have + (m->have >> 2);        /* a bit more than asked */
+    if (k < end) k = end;
+    k = k > 0xFFFF0000u ? 0xFFFF0000u : (k + CHUNK - 1) & ~(CHUNK - 1);
+    if (k > m->size) k = m->size;
+    if (k > wmaxm) k = wmaxm;
+    p = m->d ? (u8 *)realloc(m->d, k) : (u8 *)malloc(k);
+    if (!p) return 0;
+    memset(p + m->have, 0, k - m->have);
+    m->d = p; m->have = k; return 1;
+}
 Mem *mnew(u32 min, u32 max)
 {
     Mem *m = (Mem *)wmem(sizeof(Mem));
     m->pages = min; m->max = max; m->size = min << 16;
-    if (min > 65535u) return 0;
-    m->d = (u8 *)calloc(m->size ? m->size : 4, 1);
-    return m->d ? m : 0;
+    return min > 65535u ? 0 : m;
 }
 u32 mgrow(Mem *m, u32 n)
 {
-    u32 old = m->pages; u8 *p;
-    if (!n) return old;
+    u32 old = m->pages;
     if (n > 65535u - old || (m->max != NOMAX && n > m->max - old))
         return 0xFFFFFFFFu;
-    p = (u8 *)realloc(m->d, (old + n) << 16);
-    if (!p) return 0xFFFFFFFFu;
-    memset(p + (old << 16), 0, n << 16);
-    m->d = p; m->pages = old + n; m->size = m->pages << 16;
+    m->pages = old + n; m->size = m->pages << 16;
     return old;
 }
 Tab *tnew(u32 min, u32 max, int ty)
@@ -43,17 +54,20 @@ u32 tgrow(Tab *t, u32 n, u32 v)
 }
 void mput(Mem *m, u32 a, u8 *s, u32 n)
 {
+    if (!n || !mneed(m, a + n)) return;
     if (!BX) { memcpy(m->d + a, s, n); return; }
     while (n--) { m->d[a ^ BX] = *s++; a++; }
 }
 void mget(Mem *m, u32 a, u8 *d, u32 n)
 {
+    if (!n || !mneed(m, a + n)) return;
     if (!BX) { memcpy(d, m->d + a, n); return; }
     while (n--) { *d++ = m->d[a ^ BX]; a++; }
 }
 void mfill(Mem *m, u32 a, int c, u32 n)
 {
     u32 k;
+    if (!n || !mneed(m, a + n)) return;
     if (BX) {
         while (n && (a & 3)) { m->d[a ^ BX] = (u8)c; a++; n--; }
         k = n & ~3u; memset(m->d + a, c, k); a += k; n -= k;
@@ -62,7 +76,9 @@ void mfill(Mem *m, u32 a, int c, u32 n)
 }
 void mcopy(Mem *m, u32 d, Mem *q, u32 s, u32 n)
 {
-    u8 *D = m->d, *S = q->d; u32 k;
+    u8 *D, *S; u32 k;
+    if (!n || !mneed(m, d + n) || !mneed(q, s + n)) return;
+    D = m->d; S = q->d;
     if (!BX) { memmove(D + d, S + s, n); return; }
     if ((d ^ s) & 3) {                   /* not in step: by bytes */
         if (d <= s) for (; n; n--, d++, s++) D[d ^ BX] = S[s ^ BX];
