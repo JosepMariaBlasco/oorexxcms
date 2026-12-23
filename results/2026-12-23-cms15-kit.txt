@@ -1,5 +1,5 @@
 Can this run on a later CMS (CMS level 15, VM/ESA 2.4)? What was prepared, 23 December 2026.
-NOT RUN THERE YET: all that follows was seen on VM/370 CE V1R1.2.
+All that follows was seen on VM/370 CE V1R1.2; what it did there, in 2026-12-23-cms15.txt.
 
 What was in the way, and what was done:
   the C library       VM/370 has GCCLIB resident, and our module had only stubs that jump to it.

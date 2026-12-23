@@ -1,6 +1,6 @@
 # WASM/CMS
 
-A WebAssembly interpreter for CMS, on a System/370 (VM/370, and later VM).
+A WebAssembly interpreter for CMS: on a System/370 (VM/370), and on VM/ESA.
 
 An idea by Josep Maria Blasco and Claude, 22 December 2026. It started as a
 question, "could we compile ooRexx for CMS?": not directly (it is C++11), but
@@ -113,7 +113,8 @@ In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
 
 ## A later CMS (VM/ESA)
 
-`kit/` prepares it: **not run there yet** (`results/2026-12-23-cms15-kit.txt`). Two files go
+**It runs, ooRexx too, on a real VM/ESA 2.4 (CMS level 15)**, since 23 December 2026:
+`results/2026-12-23-cms15.txt`. `kit/` is how. Two files go
 to a disk A: `WASMKIT BIN` (binary, F 80) and `CMS15 EXEC` (text), which takes the files out,
 makes `WASM MODULE` there, tries it and writes `CMS15 RESULTS`. `kit/deck.py` makes one TEXT with the
 C library inside, and `kit/mkkit.py`, the kit. `wnewcm` (`src/wfile.c`) tells which CMS it is: in a

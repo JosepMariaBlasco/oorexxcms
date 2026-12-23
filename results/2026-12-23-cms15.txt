@@ -1,0 +1,16 @@
+WASM/CMS and ooRexx on a real VM/ESA 2.4, CMS level 15, service level 903, 23 December 2026, 16:38.
+Run by the user with kit/ (16f3409), the first time that it was tried there, with no change.
+The machine: ESA mode, 32 MB, 370ACCOM and CMS370AC off; disks of 4K blocks.
+
+  LOAD, GENMOD                              rc 0
+  HOLA, HILOS, PRIMOS 100000, TRIM          the same as on VM/370
+  ooRexx: hola, fich, nombres, dir          the same (how many files there are, apart)
+  ooRexx: ordenes                           the same, with the messages of that CMS. WITH OUTPUT of a
+                                            command and of an EXEC (CMS Pipelines): right
+  REXXCPS 2.2, 10 x 30                      4,292 clauses per second (22,748 on our Hercules)
+
+The user says that the native REXX (REXX370 4.02) is 5 to 6 times as fast there; the figure was not noted.
+What CP answers to a command with no WITH OUTPUT (QUERY TIME) is not in the file of results: it goes
+to the terminal by DIAGNOSE 8, and the PIPE of the kit does not see it.
+
+Not tried there: LINEIN from the terminal (WAITRD, direct), and the official tests.
