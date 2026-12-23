@@ -1,0 +1,40 @@
+--- a/interpreter/platform/unix/SystemCommands.cpp
++++ b/interpreter/platform/unix/SystemCommands.cpp
+@@ -1116,6 +1116,14 @@
+  */
+ void SysInterpreterInstance::registerCommandHandlers(InterpreterInstance *_instance)
+ {
++#if defined(ORX_WASM)
++    // CMS: only the environments that its REXX has ("" is COMMAND)
++    _instance->addCommandHandler("CMS",      (REXXPFN)ioCommandHandler, HandlerType::REDIRECTING);
++    _instance->addCommandHandler("COMMAND",  (REXXPFN)ioCommandHandler, HandlerType::REDIRECTING);
++    _instance->addCommandHandler("",         (REXXPFN)ioCommandHandler, HandlerType::REDIRECTING);
++    _instance->addCommandHandler("CMSMIXED", (REXXPFN)ioCommandHandler, HandlerType::REDIRECTING);
++    return;
++#endif
+     // The default command handler on Unix is "SH"
+     // It comes with three aliases named "", "COMMAND", and "SYSTEM"
+     // "SYSTEM" is compatible with Regina
+--- a/interpreter/platform/hosted/SystemCommandsHosted.cpp
++++ b/interpreter/platform/hosted/SystemCommandsHosted.cpp
+@@ -139,7 +139,8 @@
+     }
+     else if (rc != 0)
+     {
+-        context->RaiseCondition("ERROR", context->String(commandString),
++        // CMS: a negative return code is a FAILURE
++        context->RaiseCondition(rc < 0 ? "FAILURE" : "ERROR", context->String(commandString),
+           NULL, context->WholeNumberToObject(rc));
+         return NULLOBJECT;
+     }
+--- a/interpreter/execution/RexxActivation.cpp
++++ b/interpreter/execution/RexxActivation.cpp
+@@ -5753,7 +5753,7 @@
+         {
+             // No handler for this environment.  Give a default return code and
+             // raise a failure condition.
+-            commandResult = new_integer(RXSUBCOM_NOTREG);   // just use the not registered return code
++            commandResult = new_integer(-3);                // as the REXX of CMS
+             condition = activity->createConditionObject(GlobalNames::FAILURE, commandResult, commandString, OREF_NULL, OREF_NULL);
+         }
+     }

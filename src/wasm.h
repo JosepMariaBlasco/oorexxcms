@@ -176,6 +176,7 @@ void wbinty(char *s);                    /* wfile */
 int wfend(void);
 u32 wfsize(char *name);                  /* of NAME WASM */
 int wcmres(Imp *im, Ext *x);             /* wcmd */
+int wgetc(void);                         /* the standard input */
 
 /* w64 */
 W mk64(u32 h, u32 l);

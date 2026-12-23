@@ -79,7 +79,7 @@ static int fdread(Thr *t, Fn *f, cell *a)    /* a line at most */
         NEED(p, n)
         if (h) { tot += wfread((int)a[0], m, p, n); continue; }
         while (n) {
-            c = getchar(); if (c == EOF) break;
+            c = wgetc(); if (c == EOF) break;
             b = (u8)(c == '\n' ? 10 : toasc(c));
             mput(m, p, &b, 1); p++; n--; tot++;
             if (c == '\n') break;
@@ -383,7 +383,11 @@ static int poll(Thr *t, Fn *f, cell *a)  /* clocks: the first to come */
     best = mk64(0, 0);
     for (i = 0; i < a[2]; i++) {
         p = a[0] + i * 48; mget(m, p + 8, b, 1);
-        if (b[0]) continue;
+        if (b[0]) {                      /* a file or the terminal: ready */
+            memset(b + 8, 0, 24); b[10] = b[0]; b[16] = 1;
+            mget(m, p, b, 8);
+            mput(m, a[1], b, 32); p32(m, a[3], 1); RET(0)
+        }
         w.l = g32(m, p + 24); w.h = g32(m, p + 28);
         if (g32(m, p + 40) & 1) {        /* an hour, not a time */
             W n = wnow(); w = LTU(n, w) ? sub64(w, n) : mk64(0, 0);

@@ -69,10 +69,16 @@ calls, or 500 methods.
 
 ## Commands
 
-From ooRexx, `ADDRESS CMS` is the environment a program starts in (also `""` and `SYSTEM`):
-in upper case, an EXEC, then a CMS command, then CP, and RC -3 with a FAILURE if nobody has
-it, as in the REXX of CMS. `ADDRESS COMMAND`: only a CMS command; in
-capitals too, for now, which is not what the REXX of CMS does (`CMScommand`, of the C library). `ADDRESS CP`: CP.
+As in the REXX of CMS, and compared with it: `tests/oorexx/nativo.exec`, run on a real
+VM/ESA (CMS level 15), `results/2026-12-23-native.txt`. The environments are:
+
+- `CMS`, the one a program starts in: an EXEC, then a CMS command, then CP. In capitals, but
+  an EXEC in REXX can see its arguments as they were written.
+- `COMMAND`, and `""`: a CMS command, exactly as it is written (`STATE Prueba EXEC A`). An EXEC
+  needs `EXEC` before it, and CP, `CP`.
+- `CMSMIXED`: only COPYFILE, DISCARD, ERASE and RENAME, without capitals; RC -7 for others.
+- No others: RC -3, as when nobody has the command. `CP` is a prefix, not an environment, and
+  ooRexx's `SYSTEM`, `SH` or `PATH` are not here. A negative RC is a FAILURE.
 
 - `WITH OUTPUT`: from CP, the answer of DIAGNOSE 8; from CMS, the console, spooled to our
   reader and read from there (`WASMCMS CMSUT2`). Not if it was spooled already. There is no
@@ -82,12 +88,15 @@ capitals too, for now, which is not what the REXX of CMS does (`CMScommand`, of 
   characters, and only what EBCDIC 1047 has: anything else is an error (reason codes 130 and
   131), where CMS would cut it. The queues with a name are still ooRexx's. What is left
   when a program ends is there for CMS, which runs it.
-- `WITH INPUT`: the lines are stacked. `LINEIN()` reads the stack too, before the terminal.
+- `WITH INPUT`: the lines are stacked.
+- **`LINEIN()` and `PARSE LINEIN` read the terminal, and never the stack**; `LINES()` and
+  `CHARS()` of it are always 1. `PULL` reads the stack, and then the terminal. (Other modules
+  read the stack first, as the programs of CMS do: `terminal_only`, in `src/wcmd.c`.)
 - `WASM` is loaded at X'200000', so that a command does not fall on it: programs of up to
   2 MB. Those which ask for much storage, or for that of OS (`GCC`, `HELLO MODULE`), end in an
   abend that takes WASM with them. `WASM` cannot run inside `WASM` (nor from an EXEC).
 - For other modules: the imports of `wasmcms` (`src/wcmd.c`): `command`, `output_length`,
-  `output_copy`, `stack_put`, `stack_count`, `stack_get`; and `stack_low`: 1 if less than a quarter
+  `output_copy`, `stack_put`, `stack_count`, `stack_get`, `terminal_only`; and `stack_low`: 1 if less than a quarter
   of the thread's frames or cells is left.
 
 In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
@@ -171,7 +180,7 @@ WASM HOLA
 
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
 host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, the queue, threads' stacks
-of 256 KB, and `CMS` in `PARSE SOURCE`); and four patches: `address-cp.patch`, one line;
+of 256 KB, and `CMS` in `PARSE SOURCE`); and four patches: `environments.patch`: those of CMS;
 `directories.patch`: capitals, and to look for directories without the size of each file;
 `probe-again.patch`: ooRexx asks if the stack is low only when it is deeper than ever before,
 and a second recursion may take more in each level; and `small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. Then, with

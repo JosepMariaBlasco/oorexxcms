@@ -19,6 +19,7 @@ IMPORT("stack_put") int cmsStackPut(const char *line, size_t length, int lifo);
 IMPORT("stack_get") int cmsStackGet(char *buffer, int wait);      /* 512 bytes; -1: none */
 
 IMPORT("stack_low") int cmsStackLow(void);
+IMPORT("terminal_only") void cmsTerminalOnly(void);
 
 /* The session queue is the program stack of CMS, as in its REXX: PUSH, QUEUE, PULL, QUEUED()
    and .stdque. The linker gives us these calls (--wrap: build.sh); the queues with a name
@@ -85,7 +86,7 @@ int orxWasmCommandResultLength(int which) { return which == 0 ? cmsOutputLength(
 void orxWasmCommandResultCopy(int which, char *buffer) { if (which == 0) cmsOutputCopy(buffer); }
 }
 
-/* ADDRESS CMS (and "", SYSTEM), COMMAND and CP */
+/* ADDRESS CMS, COMMAND (and "") and CMSMIXED, as in the REXX of CMS */
 class CmsShell : public HostShell
 {
  public:
@@ -96,9 +97,9 @@ class CmsShell : public HostShell
                  char *shell, size_t, AutoFree &, bool &) override
     {
         int kind;
-        if (*environment == 0 || strcasecmp(environment, "CMS") == 0 || strcasecmp(environment, "SYSTEM") == 0) kind = 0;
-        else if (strcasecmp(environment, "COMMAND") == 0) kind = 1;
-        else if (strcasecmp(environment, "CP") == 0) kind = 2;
+        if (strcasecmp(environment, "CMS") == 0) kind = 0;
+        else if (*environment == 0 || strcasecmp(environment, "COMMAND") == 0) kind = 1;
+        else if (strcasecmp(environment, "CMSMIXED") == 0) kind = 2;
         else return false;
         shell[0] = 1; shell[1] = '0' + kind; shell[2] = 0;
         argv[0] = shell; argv[1] = (char *)command; argv[2] = NULL;
@@ -110,5 +111,6 @@ class CmsShell : public HostShell
 HostShell *orxWasmShell()
 {
     static CmsShell shell;
+    cmsTerminalOnly();                 /* LINEIN() does not read the stack */
     return &shell;
 }

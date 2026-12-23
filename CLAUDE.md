@@ -18,6 +18,9 @@ works on it; there is no chain of its own.
   structures of `wasm.h` and the numbers of `wops.h`: change them together. Linux does not run
   it: test on CMS (`tests/fuzz.py`, and the official tests with `spec2txt.py -c`).
 
+- **What the REXX of CMS does, ours does**: the user's rule for commands, the stack and names.
+  In doubt, ask him to run a test on a real VM; bREXX is not a reference.
+
 ## Before a commit
 
 `tests/prepare.sh`, then `tests/runspec.sh` on x86-64 (with `-fsanitize=address,undefined
@@ -27,7 +30,8 @@ matter to CMS. Expected: 27,289 good in `js`; in the others only the 9 failures 
 
 ## Next
 
-Commands that need OS storage; `LINEIN()` without the stack. Look for prior art
+Commands that need OS storage; names as in the REXX of CMS (`LINEIN('Prueba DATA A')`, capitals
+kept: `results/2026-12-23-native.txt`, 6), without the file functions of the C library. Look for prior art
 (the lists of VM/370 and Hercules) before announcing anything as the first.
 
 ## Git

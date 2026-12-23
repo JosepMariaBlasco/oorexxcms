@@ -1,0 +1,223 @@
+What the REXX of CMS does with commands, the stack and names: tests/oorexx/nativo.exec, run by
+Josep Maria Blasco on VM/ESA 2.4 (CMS level 15), 23 December 2026. Its results are below.
+
+WASM/CMS on VM/370, the same day: the same return codes and conditions in parts 1 to 5, 7
+and 8, with these differences, which are of VM/370: QUERY of a user who is not there is 45,
+not 3; PARSE SOURCE of an EXEC, which there is bREXX's; EXEC Zqmixto gives 0 and nothing is
+stacked (its bREXX does not seem to open a name in mixed case); its EXECIO makes files in
+capitals (the test was changed to use RENAME). ooRexx has no DIAG() and no PARSE EXTERNAL.
+Part 6, the names in STREAM, LINEIN and LINEOUT: not yet. Ours are paths.
+
+How: SVC 202 with a tokenized and an extended parameter list, not CMScommand, which makes
+capitals. The program stack of VM/370 CE hangs from X'D60' (first, last, count): it is set
+aside, with the key of the nucleus, while the terminal is read.
+
+version: REXX370 4.02 01 Dec 1998
+source:  CMS COMMAND NATIVO EXEC A1 nativo CMS
+CMS Level 15, Service Level 903
+
+--- 1. environment: name, and after ADDRESS null string
+at the start: ADDRESS() is CMS
+null string: <>
+
+--- 2. a file Zqprueb DATA A, in mixed case
+made by EXECIO: rc 0
+"STATE Zqprueb DATA A"
+   <CMS>       rc 28     ERROR
+   <COMMAND>   rc 0      -
+   <>          rc 0      -
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"STATE ZQPRUEB DATA A"
+   <CMS>       rc 28     ERROR
+   <COMMAND>   rc 28     ERROR
+   <>          rc 28     ERROR
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"state Zqprueb DATA A"
+   <CMS>       rc 28     ERROR
+   <COMMAND>   rc -3     FAILURE
+   <>          rc -3     FAILURE
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"State ZQPRUEB data a"
+   <CMS>       rc 28     ERROR
+   <COMMAND>   rc -3     FAILURE
+   <>          rc -3     FAILURE
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+
+--- 3. commands: not known, abbreviated, CP
+"ZQNADA Hola"
+   <CMS>       rc -3     FAILURE
+   <COMMAND>   rc -3     FAILURE
+   <>          rc -3     FAILURE
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"Q CMSLEVEL (STACK"
+   <CMS>       rc 0      -         (CMS Level 15, Service Level 903)
+   <COMMAND>   rc 0      -         (CMS Level 15, Service Level 903)
+   <>          rc 0      -         (CMS Level 15, Service Level 903)
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"CP ZQNADA"
+   <CMS>       rc 1      ERROR
+   <COMMAND>   rc 1      ERROR
+   <>          rc 1      ERROR
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"CP QUERY ZQNADA"
+   <CMS>       rc 3      ERROR
+   <COMMAND>   rc 3      ERROR
+   <>          rc 3      ERROR
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"cp query userid"
+   <CMS>       rc 0      -
+   <COMMAND>   rc -3     FAILURE
+   <>          rc -3     FAILURE
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"QUERY ZQNADA"
+   <CMS>       rc 3      ERROR
+   <COMMAND>   rc -3     FAILURE
+   <>          rc -3     FAILURE
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+
+--- 4. what an EXEC gets
+"zqargs Hola Mundo (Abc LongArgument"
+   <CMS>       rc 0      -         (<Hola Mundo (Abc LongArgument> ZQARGS EXEC A1 zqargs CMS)
+   <COMMAND>   rc -3     FAILURE
+   <>          rc -3     FAILURE
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"ZQARGS Hola Mundo (Abc LongArgument"
+   <CMS>       rc 0      -         (<Hola Mundo (Abc LongArgument> ZQARGS EXEC A1 ZQARGS CMS)
+   <COMMAND>   rc -3     FAILURE
+   <>          rc -3     FAILURE
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"exec zqargs Hola Mundo"
+   <CMS>       rc 0      -         (<Hola Mundo> ZQARGS EXEC A1 zqargs CMS)
+   <COMMAND>   rc -3     FAILURE
+   <>          rc -3     FAILURE
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"EXEC ZQARGS Hola Mundo"
+   <CMS>       rc 0      -         (<Hola Mundo> ZQARGS EXEC A1 ZQARGS CMS)
+   <COMMAND>   rc 0      -         (<Hola Mundo> ZQARGS EXEC A1 ZQARGS CMS)
+   <>          rc 0      -         (<Hola Mundo> ZQARGS EXEC A1 ZQARGS CMS)
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"EXEC Zqmixto Hola Mundo"
+   <CMS>       rc 801    ERROR
+   <COMMAND>   rc 0      -         (<Hola Mundo> Zqmixto EXEC A1 Zqmixto CMS)
+   <>          rc 0      -         (<Hola Mundo> Zqmixto EXEC A1 Zqmixto CMS)
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"Zqmixto Hola Mundo"
+   <CMS>       rc -3     FAILURE
+   <COMMAND>   rc -3     FAILURE
+   <>          rc -3     FAILURE
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"EXEC ZQOLD Hola LongArgument"
+   <CMS>       rc 0      -         (HOLA LONGARGU)
+   <COMMAND>   rc 0      -         (Hola LongArgu)
+   <>          rc 0      -         (Hola LongArgu)
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+"zqold Hola LongArgument"
+   <CMS>       rc 0      -         (HOLA LONGARGU)
+   <COMMAND>   rc -3     FAILURE
+   <>          rc -3     FAILURE
+   <CMSMIXED>  rc -7     FAILURE
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+
+--- 5. what CP gets (the TAG of the punch)
+CP TAG DEV 00D Hola Mundo    CMS       rc 0     <PUN  000D TAG: HOLA MUNDO>
+CP TAG DEV 00D Hola Mundo    COMMAND   rc 0     <PUN  000D TAG: Hola Mundo>
+TAG DEV 00D Hola Mundo       CMS       rc 0     <PUN  000D TAG: HOLA MUNDO>
+TAG DEV 00D Hola Mundo       COMMAND   rc -3    <>
+cp tag dev 00d Hola Mundo    CMS       rc 0     <PUN  000D TAG: HOLA MUNDO>
+cp tag dev 00d Hola Mundo    COMMAND   rc -3    <>
+tag dev 00d Hola Mundo       CMS       rc 0     <PUN  000D TAG: HOLA MUNDO>
+tag dev 00d Hola Mundo       COMMAND   rc -3    <>
+DIAG 8 TAG ... Hola Mundo              <PUN  000D TAG: Hola Mundo>
+DIAG 8 tag ... Hola Mundo              <PUN  000D TAG: Hola Mundo>
+
+--- 6. the names of files in STREAM, LINEIN, LINEOUT
+"Zqprueb DATA A"   exists <Zqprueb DATA A1> LINEIN <mixed>
+"ZQPRUEB DATA A"   exists <> LINEIN <>
+"zqprueb data a"   exists <> LINEIN <>
+"Zqprueb DATA"     exists <Zqprueb DATA A1> LINEIN <mixed>
+"Zqprueb DATA *"   exists <Zqprueb DATA A1> LINEIN <mixed>
+LINEOUT "zqnuevo data a" 0
+   STATE zqnuevo data A in COMMAND: rc 28
+   STATE ZQNUEVO DATA A in COMMAND: rc 28
+LINEOUT "Zqotro DATA" 1
+   STATE Zqotro DATA A in COMMAND: rc 28
+   STATE ZQOTRO DATA A in COMMAND: rc 28
+
+--- 7. erasing and copying in mixed case
+"COPYFILE Zqprueb DATA A Zqcopia DATA A"
+   <CMS>       rc 28     ERROR
+   <COMMAND>   rc 0      -
+   <>          rc 28     ERROR
+   <CMSMIXED>  rc 28     ERROR
+   <CP>        rc -3     FAILURE
+   <SYSTEM>    rc -3     FAILURE
+   <ZQNOENV>   rc -3     FAILURE
+   STATE Zqcopia DATA A in COMMAND: rc 0
+   STATE ZQCOPIA DATA A in COMMAND: rc 28
+CMSMIXED COPYFILE rc 0
+   STATE Zqcopia DATA A in COMMAND: rc 0
+   STATE ZQCOPIA DATA A in COMMAND: rc 28
+CMS ERASE rc 28
+   STATE Zqprueb DATA A in COMMAND: rc 0
+COMMAND ERASE rc 0
+   STATE Zqprueb DATA A in COMMAND: rc 28
+
+--- 8. the stack and the default input
+empty stack:  LINES() 1  CHARS() 1
+two in stack: LINES() 1  CHARS() 1
+LINEIN()       <listfile> left in the stack: 2
+PARSE LINEIN   <> left in the stack: 2
+PARSE EXTERNAL <> left in the stack: 2

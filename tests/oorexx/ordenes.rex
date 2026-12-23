@@ -5,7 +5,7 @@ say 'Address' address()
 'query time'; say 'rc' rc
 'holaexec uno'; say 'rc' rc
 address command 'EXEC HOLAEXEC DOS'; say 'rc' rc
-address cp 'QUERY VIRTUAL 191' with output stem o.
+address command 'CP QUERY VIRTUAL 191' with output stem o.
 say o.0 '['o.1']'
 address cms 'LISTFILE * REX A' with output stem o.
 do i = 1 to o.0; say i '['o.i']'; end

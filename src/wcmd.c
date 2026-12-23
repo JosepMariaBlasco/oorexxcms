@@ -1,6 +1,7 @@
-/* WASM/CMS: commands of CMS and CP, for the module "wasmcms". KIND 0,
-   as the REXX of CMS looks for them: an EXEC, a CMS command, CP; 1, a
-   CMS command as it is; 2, CP */
+/* WASM/CMS: commands of CMS and CP, for the module "wasmcms", as in the
+   REXX of CMS (results/2026-12-23-native.txt). KIND 0, CMS: an EXEC, a
+   CMS command, CP, in capitals, though an EXEC can see what was written;
+   1, COMMAND: a CMS command as it is; 2, CMSMIXED: only four of them */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -60,13 +61,36 @@ static int isexec(char *s)
         if (i < 8) id[i] = s[i];
     return i && id[0] != '*' && !CMSfileState(id, &p);
 }
+/* SVC 202, and not CMScommand, which makes capitals. PL: tokens of 8 and
+   a fence; EP: where the command, its arguments and their end are */
+static int svc202(char *pl, char **ep, int how)
+{
+    register int r0 __asm__("0"); register int r1 __asm__("1");
+    register int rf __asm__("15");
+    r0 = (int)ep; r1 = (int)pl | how << 24; rf = 0;
+    __asm__ __volatile__(" SVC 202\n DC AL4(1)"
+        : "+r"(rf), "+r"(r0), "+r"(r1) : : "14", "memory");
+    return rf;
+}
 static int cmscmd(char *s, int kind)
 {
-    char b[CMAX + 8];
-    if (!kind && isexec(s)) {
-        sprintf(b, "EXEC %s", s); return CMScommand(b, CMS_COMMAND);
+    static double al[CMAX + 8];
+    char b[CMAX + 8], *t = (char *)al, *p, *q, *ep[6]; int i, n = 0;
+    if (!kind && isexec(s)) sprintf(b, "EXEC %s", s); else strcpy(b, s);
+    for (p = b; *p; ) {
+        while (*p == ' ') p++;
+        if (!*p) break;
+        q = t + 8 * n++; memset(q, ' ', 8);
+        if (*p == '(' || *p == ')') { *q = *p++; continue; }
+        for (i = 0; *p && *p != ' ' && *p != '(' && *p != ')'; p++)
+            if (i < 8) q[i++] = (char)(kind ? *p : wup(*p));
     }
-    return CMScommand(s, CMS_COMMAND);
+    memset(t + 8 * n, 0xFF, 8);
+    for (p = b; *p == ' '; p++) ;
+    ep[0] = p; while (*p && *p != ' ' && *p != '(') p++;
+    while (*p == ' ') p++;
+    ep[1] = p; ep[2] = b + strlen(b); ep[3] = ep[4] = ep[5] = 0;
+    return svc202(t, ep, kind ? 0x01 : 0x0B);
 }
 /* what a command writes: the console goes to our reader, and from
    there to a file */
@@ -102,6 +126,34 @@ static void sput(char *s, int lifo)
 static int scount(void) { return CMSstackQuery(); }
 /* from the terminal, if there is none */
 static int sget(char *b) { return CMSconsoleRead(b); }
+/* only from the terminal. This CMS has the program stack apart, at
+   X'D60': the first line, the last, how many. X'54C', X'550' and X'55C'
+   are those of the terminal, but the last counts both, and the first can
+   be the stack's. The stack goes away while we read */
+#define NW(a) (*(volatile u32 *)(a))
+#define NH(a) (*(volatile u16 *)(a))
+static int skey(int k)                   /* the storage key; the old one */
+{
+    register int r2 __asm__("2"); register int r3 __asm__("3");
+    r3 = k;                              /* IPK; SPKA 0(3) */
+    __asm__ __volatile__(" DC X'B20B0000'\n DC X'B20A3000'"
+        : "=&r"(r2) : "r"(r3) : "memory");
+    return r2 & 0xF0;
+}
+static int tget(char *b)
+{
+    u32 f = NW(0xD60), l = NW(0xD64), k = NW(0xD68); int n, o;
+    if (!f || !k) return CMSconsoleRead(b);
+    o = skey(0);
+    if (NW(0x54C) == f) { NW(0x54C) = 0; NW(0x550) = 0; }
+    NW(0xD60) = 0; NW(0xD64) = 0; NW(0xD68) = 0;
+    NH(0x55C) = (u16)(NH(0x55C) - k); skey(o);
+    n = CMSconsoleRead(b);
+    o = skey(0);
+    NW(0xD60) = f; NW(0xD64) = l; NW(0xD68) = k;
+    NH(0x55C) = (u16)(NH(0x55C) + k); skey(o);
+    return n;
+}
 #else                                    /* for the tests */
 static int cp(char *s, int fl)
 {
@@ -137,6 +189,24 @@ static int sget(char *b)
     return (int)strlen(b);
 }
 #endif
+static int tonly;
+int wgetc(void)
+{
+#if CMS
+    static char l[300]; static int at, n = -1;
+    if (!tonly) return getchar();
+    if (n < 0) { n = tget(l); if (n < 0) n = 0; at = 0; }
+    if (at < n) return (u8)l[at++];
+    n = -1; return '\n';
+#else
+    return getchar();
+#endif
+}
+static int setto(Thr *t, Fn *f, cell *a)
+{ (void)t; (void)f; (void)a; tonly = 1; return R_OK; }
+static int isone(char *s, char *w)       /* the first word */
+{ int n = (int)strlen(w);
+  return !strncmp(s, w, (size_t)n) && (!s[n] || s[n] == ' '); }
 /* UTF-8 to a string of the system */
 static void tostr(char *d, u8 *s, u32 n)
 {
@@ -211,7 +281,7 @@ static int run(Thr *t, Fn *f, cell *a)
     Mem *m = t->fr[t->nf - 1].f->in->mm[0]; int k, e, rc;
     char s[CMAX + 1], l[SMAX + 1];
     u8 b[CMAX], z[SMAX * 2 + 1]; u32 i, p, n; int fl = (int)a[5];
-    char *q;
+    char *q, *c, up[CMAX + 1];
     (void)f;
     if (!INMEM(m, a[1], a[2]) || !INMEM(m, a[3], a[4])) {
         t->msg = "WASM/CMS: address out of bounds"; return R_TRAP;
@@ -220,10 +290,16 @@ static int run(Thr *t, Fn *f, cell *a)
     ncout = 0; k = (int)a[0];
     if (a[2] > CMAX) { a[0] = (u32)NOTF; return R_OK; }
     mget(m, a[1], b, a[2]); tostr(s, b, a[2]);
-    if (k != 1) for (i = 0; s[i]; i++) s[i] = (char)wup(s[i]);
     for (q = s; *q == ' '; q++) ;
+    memcpy(up, s, sizeof up); if (!k)
+        for (i = 0; up[i]; i++) up[i] = (char)wup(up[i]);
+    c = up + (q - s);                    /* what CP is given */
     if (!*q) { a[0] = 0; return R_OK; }
-    if (!strncmp(q, "WASM ", 5)) {       /* it would fall on us */
+    if (k == 2 && !isone(q, "COPYFILE") && !isone(q, "DISCARD") &&
+        !isone(q, "ERASE") && !isone(q, "RENAME")) {
+        a[0] = (u32)-7; return R_OK;
+    }
+    if (isone(c, "WASM")) {       /* it would fall on us */
         printf("WSM008E WASM cannot run inside WASM\n");
         a[0] = (u32)NOTF; return R_OK;
     }
@@ -241,15 +317,14 @@ static int run(Thr *t, Fn *f, cell *a)
         sput(l, 0); p += n; i -= n; if (i) { p++; i--; }
     }
     fflush(stdout);
-    if (k == 2) rc = cp(q, fl);
-    else if (!k && !strncmp(q, "CP ", 3)) {
-        for (q += 3; *q == ' '; q++) ;
-        rc = cp(q, fl);
+    if (k < 2 && !strncmp(c, "CP ", 3)) {
+        for (c += 3; *c == ' '; c++) ;
+        rc = cp(c, fl);
     } else {
         rc = fl & F_OUT ? tofile(q, k) : cmscmd(q, k);
         if (rc == NOTF && !k) {
             if (cout) { free(cout); cout = 0; } ncout = 0;
-            rc = cp(q, fl); if (rc == 1) rc = NOTF;
+            rc = cp(c, fl); if (rc == 1) rc = NOTF;
         }
     }
     a[0] = (u32)rc; return R_OK;
@@ -294,6 +369,8 @@ int wcmres(Imp *im, Ext *x)
         h = stget; if (im->ty->np != 2 || im->ty->rc != 1) return 0;
     } else if (sameas(im->nam.s, im->nam.n, "stack_low")) {
         h = stlow; if (im->ty->np || im->ty->rc != 1) return 0;
+    } else if (sameas(im->nam.s, im->nam.n, "terminal_only")) {
+        h = setto; if (im->ty->np || im->ty->rc) return 0;
     } else return 0;
     memset(x, 0, sizeof *x); x->kind = K_FUN;
     x->f = wfnew(im->ty, h, 0); return 1;
