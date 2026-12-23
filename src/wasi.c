@@ -213,7 +213,9 @@ static int path(Thr *t, u32 fd, u32 p, u32 n, char *id)
     if (n > sizeof b) return -E_LONG;
     mget(m, p, b, n);
     r = wpath(b, n, id);
-    if (r > 0 && id[16] == '*') id[16] = h->disk;
+    if (r > 0 && id[16] == '*' && h->disk != '*') {
+        id[16] = h->disk; id[17] = ' ';
+    }
     return r;
 }
 #define PATH(r, fd, p, n, id) \
@@ -337,10 +339,10 @@ static int readdr(Thr *t, Fn *f, cell *a)
     for (i = a[3] ? h->nls : a[4]; i < h->nls && at < a[2]; i++) {
         id = h->ls + i * LSZ; memset(b, 0, 24); n = 24;
         if (id[0] == ' ') { b[n++] = (u8)toasc((u8)id[16]) | 32; }
-        else for (j = 0; j < 16; j++) {
-            if (j == 8) b[n++] = 0x2E;
-            c = toasc((u8)id[j]); if (c == 32) continue;
-            b[n++] = (u8)(c > 64 && c < 91 ? c + 32 : c);
+        else for (j = 0, e = wispth(id); j < 16; j++) {
+            if (j == 8) b[n++] = e ? 0x2E : 0x20;    /* hola.rex, or */
+            c = toasc((u8)id[j]); if (c == 32) continue;  /* Hola REX */
+            b[n++] = (u8)(e && c > 64 && c < 91 ? c + 32 : c);
         }
         k = i + 1;
         b[0] = (u8)k; b[1] = (u8)(k >> 8); b[2] = (u8)(k >> 16);

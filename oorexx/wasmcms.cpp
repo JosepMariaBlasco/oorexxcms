@@ -18,6 +18,8 @@ IMPORT("stack_count") int cmsStackCount(void);
 IMPORT("stack_put") int cmsStackPut(const char *line, size_t length, int lifo);
 IMPORT("stack_get") int cmsStackGet(char *buffer, int wait);      /* 512 bytes; -1: none */
 
+IMPORT("file_id") int cmsFileId(const char *name, size_t length, char *buffer);   /* 20 bytes */
+
 IMPORT("stack_low") int cmsStackLow(void);
 IMPORT("terminal_only") void cmsTerminalOnly(void);
 
@@ -69,6 +71,45 @@ size_t orxWasmThreadStackSize(size_t requested)
 { return requested > 262144 ? 262144 : requested; }
 /* calls are in frames of WASM's, not in the memory: Error 11 before there are none left */
 int orxWasmNativeStackLow(void) { return cmsStackLow(); }
+/* "Prueba DATA A": a name with a blank is a fileid, as in the REXX of CMS (names.patch). 1 if
+   NAME is one; in BUFFER (20 bytes, or NULL), always the same for the same file: one blank,
+   the mode in capitals, without the 1 of A1 or an asterisk */
+int orxWasmFileId(const char *name, char *buffer)
+{
+    static const char ok[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-_:$#@";
+    char id[24]; size_t n = 0; int words = 0;
+    for (const char *p = name; ; words++)
+    {
+        while (*p == ' ') p++;
+        if (*p == 0) break;
+        size_t k = strcspn(p, " ");
+        if (words > 0) id[n++] = ' ';
+        if (words < 2)
+        {
+            if (k > 8 || strspn(p, ok) < k) return 0;
+            memcpy(id + n, p, k); n += k;
+        }
+        else
+        {
+            char m = *p >= 'a' && *p <= 'z' ? *p - 32 : *p;
+            if (words > 2 || k > 2) return 0;
+            if (m == '*' && k == 1) n--;
+            else if (m < 'A' || m > 'Z' || (k == 2 && (p[1] < '0' || p[1] > '6'))) return 0;
+            else { id[n++] = m; if (k == 2 && p[1] != '1') id[n++] = p[1]; }
+        }
+        p += k;
+    }
+    if (words < 2) return 0;
+    if (buffer != NULL) { memcpy(buffer, id, n); buffer[n] = 0; }
+    return 1;
+}
+/* what STREAM ... QUERY EXISTS says of a fileid: Prueba DATA A1, or nothing */
+const char *orxWasmStoredFileId(const char *name)
+{
+    static char id[24];
+    id[cmsFileId(name, strlen(name), id)] = 0;
+    return id;
+}
 /* the first word of PARSE SOURCE */
 const char *orxWasmPlatformName() { return "CMS"; }
 

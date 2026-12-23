@@ -6,7 +6,8 @@ and 8, with these differences, which are of VM/370: QUERY of a user who is not t
 not 3; PARSE SOURCE of an EXEC, which there is bREXX's; EXEC Zqmixto gives 0 and nothing is
 stacked (its bREXX does not seem to open a name in mixed case); its EXECIO makes files in
 capitals (the test was changed to use RENAME). ooRexx has no DIAG() and no PARSE EXTERNAL.
-Part 6, the names in STREAM, LINEIN and LINEOUT: not yet. Ours are paths.
+Part 6, the names in STREAM, LINEIN and LINEOUT: the same since that afternoon
+(2026-12-23-names.txt).
 
 How: SVC 202 with a tokenized and an extended parameter list, not CMScommand, which makes
 capitals. The program stack of VM/370 CE hangs from X'D60' (first, last, count): it is set

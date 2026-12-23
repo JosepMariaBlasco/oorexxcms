@@ -1,0 +1,98 @@
+--- a/interpreter/platform/unix/SysFileSystem.cpp
++++ b/interpreter/platform/unix/SysFileSystem.cpp
+@@ -74,6 +74,11 @@
+ #include "SysWasmHost.hpp"            // the host's end of line
+ #endif
+ 
++#if defined(ORX_WASM)
++// WASM/CMS (wasmcms.cpp); rexximage is linked without it
++extern "C" int orxWasmFileId(const char *name, char *buffer) __attribute__((weak));
++#endif
++
+ /**
+  * Is this a directory delimiter?
+  */
+@@ -628,6 +633,13 @@
+     {
+         return hostFileNames()->canonicalize(name);
+     }
++    // CMS: "Prueba DATA A" is a fileid, not a path
++    char fileId[24];
++    if (orxWasmFileId != NULL && orxWasmFileId(name, fileId))
++    {
++        name = fileId;
++        return true;
++    }
+ #endif
+ 
+     // does it start with the user home marker?
+@@ -1372,7 +1384,9 @@
+     {
+         return hostFileNames()->isCaseSensitive(name);
+     }
+-    return false;                        // WASM/CMS makes them capitals
++    // WASM/CMS makes a path capitals, but not a fileid
++    const char *last = strrchr(name, '/');
++    return orxWasmFileId != NULL && orxWasmFileId(last == NULL ? name : last + 1, NULL);
+ #endif
+ #if defined HAVE_PC_CASE_SENSITIVE || defined HAVE_FS_CASEFOLD_FL
+     AutoFree tmp = strdup(name);
+--- a/interpreter/streamLibrary/StreamNative.cpp
++++ b/interpreter/streamLibrary/StreamNative.cpp
+@@ -3451,6 +3451,27 @@
+ }
+ 
+ 
++#if defined(ORX_WASM)
++// WASM/CMS (wasmcms.cpp); rexximage is linked without it
++extern "C" int orxWasmFileId(const char *name, char *buffer) __attribute__((weak));
++extern "C" const char *orxWasmStoredFileId(const char *name) __attribute__((weak));
++#endif
++
++/**
++ * The name of a stream that exists: for a fileid of CMS, with its filemode.
++ */
++static const char *existingName(const char *name)
++{
++#if defined(ORX_WASM)
++    if (orxWasmFileId != NULL && orxWasmFileId(name, NULL))
++    {
++        return orxWasmStoredFileId(name);
++    }
++#endif
++    return name;
++}
++
++
+ /**
+  * Check if a stream exists.  If it does, the qualified name
+  * is returned.  This does not need to be an open stream for
+@@ -3476,7 +3497,7 @@
+         }
+         else  // return the fully qualified stream name.
+         {
+-            return qualified_name;
++            return existingName(qualified_name);
+         }
+     }
+ 
+@@ -3484,7 +3505,7 @@
+     resolveStreamName();
+     if (SysFileSystem::fileExists(qualified_name))
+     {
+-        return qualified_name;
++        return existingName(qualified_name);
+     }
+     // can't find this, sorry.
+     return "";
+--- a/interpreter/RexxClasses/StreamClasses.orx
++++ b/interpreter/RexxClasses/StreamClasses.orx
+@@ -758,6 +758,8 @@
+   use strict arg
+   path = self~qualifiedPath
+   separator = self~separator
++  -- WASM/CMS: a fileid (Prueba DATA A) is in no directory but the root
++  if \path~contains(separator) then return separator
+ 
+   -- all roots have a trailing separator, except \\server\share
+   rootSeparator = .true -- assume our root has a trailing separator

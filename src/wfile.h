@@ -45,3 +45,5 @@ int wfren(char *a, char *b);
 int wfsync(void);
 int wflist(int fd);
 int wup(int c);                          /* to upper case */
+int wispth(char *id);                    /* a path can say it: HOLA REX */
+int wsvc202(char *pl, char **ep, int how);

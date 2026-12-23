@@ -1,0 +1,32 @@
+Names of files as in the REXX of CMS, 23 December 2026. ooRexx r14248, VM/370 CE V1R1.2.
+
+tests/oorexx/nativo.exec, part 6, ours (with RENAME to make the names in mixed case, as the
+EXECIO of VM/370 makes capitals):
+  "Zqprueb DATA A"   exists <Zqprueb DATA A1> LINEIN <mixed>
+  "ZQPRUEB DATA A"   exists <> LINEIN <>
+  "zqprueb data a"   exists <> LINEIN <>
+  "Zqprueb DATA"     exists <Zqprueb DATA A1> LINEIN <mixed>
+  "Zqprueb DATA *"   exists <Zqprueb DATA A1> LINEIN <mixed>
+  LINEOUT "zqnuevo data a" 0
+  LINEOUT "Zqotro DATA" 1, and no file is made
+The same as on VM/ESA (2026-12-23-native.txt), but for one thing: there, after STREAM CLOSE,
+STATE zqnuevo data A still gave 28; here, 0. Why is not known: tests/oorexx/nativo2.exec asks,
+to be run on a real VM. In all, 152 of 159 answers are the same; the others are not names.
+
+tests/oorexx/nombres.rex: the same on CMS, on Linux and on s390x (the listing, in the order
+of each code). The 9 files of Y with a $ in the name are listed now, and can be opened: 710.
+
+GCC 3.2.3 and memcmp. SysFileMove gave 0 and did nothing on CMS (the code was already so, not
+tried before). For
+  if (!memcmp(a, b, 16)) return 0;
+the compiler writes, with -O2:
+  CLC 0(16,3),0(2) / BH *+12 / BL *+6 / SLR 15,15 / LNR 15,15 / LTR 15,15 / BE equal
+and nothing puts a 1 in R15 first. So, if A is higher, the answer is what R15 had, and after a
+function that returned 0 it is "equal". With a length in a variable (CLCL) there is a LA 15,1.
+Four places, all in wfile.c: now they call a function of our own.
+
+Writing on a disk that is only to be read gave no error (LINEOUT, 0; no file), and
+SysFileDelete of an open one gave 0. Now LINEOUT gives 1, and SysFileDelete, 30.
+
+Official tests as before (x86-64 with sanitizers, s390x): 27,289 of 27,289; 799 of 808. Not
+repeated on CMS. REXXCPS on VM/370: 23,532.

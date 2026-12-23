@@ -45,18 +45,25 @@ calls, or 500 methods.
 
 ## Files
 
-- A program sees one directory, `/`, with the disks inside: `/b/hola.rex` is `HOLA REX B`;
-  `hola.rex`, the first in the search order, and a new one goes to A.
-- Names: eight and eight letters, digits and `+ - _ :`, with a dot between them; what is
-  the same in every EBCDIC (not `$ # @`). Any other name does not exist, or is an error.
+A name can be given in two ways, which cannot be confused: a fileid has a blank, a path never.
+
+- **As in the REXX of CMS**: `LINEIN('Prueba DATA A')`. The name and the type exactly as they
+  are written, small letters and `$ # @` too; the mode, in any case. Without a mode, or with
+  `*`, the first disk that has it, and a new file is not made (`LINEOUT` gives 1). `STREAM(…,
+  'C', 'QUERY EXISTS')` gives `Prueba DATA A1`. More than eight letters: there is no such file.
+- **As a path**: a program sees one directory, `/`, with the disks inside: `/b/hola.rex` is
+  `HOLA REX B`; `hola.rex`, the first in the search order, and a new one goes to A. Eight and
+  eight letters, digits and `+ - _ :`, with a dot between them, and always capitals.
 - **Directories** can be listed (`SysFileTree`, `.File~list`), in order: `/b` has the files of
   that disk. `/` has the disks, and the files of those which are not of the system (S and its
   extensions), each name once, from the first disk that has it. So from `/`, `SysFileTree` with
   `S` gives a file twice, `/hola.rex` and `/a/hola.rex`: ask for `/a/*.rex`, or without `S`.
-  A file with another name (`$BARSCR TEXT`) is not listed: it could not be opened either.
-- **A name is turned into capitals**, as most commands of CMS do, so for ooRexx they do not
-  matter: `*.REX` finds `hola.rex`. CMS itself does tell them apart, and a file can be called
-  `Prueba EXEC` (from an EXEC, for example): from here it cannot be opened and is not listed.
+  A file that a path cannot say is listed as a fileid with no mode, `/y/$BARSCR TEXT` or
+  `/a/Prueba DATA`, and can be opened so.
+- **A path is turned into capitals**, as most commands of CMS do, so for ooRexx they do not
+  matter: `*.REX` finds `hola.rex`. CMS itself does tell them apart: `Prueba EXEC` is only
+  the fileid.
+- A file of a disk that is only to be read cannot be opened to write, erased or renamed.
 - **Text**, unless the filetype is one of a list (`btype`, in `src/wfile.c`; more with
   `WASM (DAT PIC) NAME`): each record is a line, EBCDIC 1047 to UTF-8; what is not in
   Latin-1 is written as SUB (X'3F'). An empty line is a record with one blank. In files
@@ -96,7 +103,8 @@ VM/ESA (CMS level 15), `results/2026-12-23-native.txt`. The environments are:
   2 MB. Those which ask for much storage, or for that of OS (`GCC`, `HELLO MODULE`), end in an
   abend that takes WASM with them. `WASM` cannot run inside `WASM` (nor from an EXEC).
 - For other modules: the imports of `wasmcms` (`src/wcmd.c`): `command`, `output_length`,
-  `output_copy`, `stack_put`, `stack_count`, `stack_get`, `terminal_only`; and `stack_low`: 1 if less than a quarter
+  `output_copy`, `stack_put`, `stack_count`, `stack_get`, `terminal_only`; `file_id`, what CMS calls
+  a file (`Prueba DATA A1`); and `stack_low`: 1 if less than a quarter
   of the thread's frames or cells is left.
 
 In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
@@ -107,7 +115,8 @@ In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
   breaks with `long long`: `src/w64.c` has them as pairs of 32) and no floating point (a 370
   has no IEEE arithmetic: `src/wfloat.c` does it with integers, and gives the same
   bits as an x86-64 in four million random cases, `tests/tfloat.c`). Names have at
-  most eight characters.
+  most eight characters. And **no `memcmp` with a constant length**: that compiler may say
+  that two things are the same when they are not (`results/2026-12-23-names.txt`).
 - **Validation and translation at once** (`src/wcomp.c`): each function becomes
   internal code in units of 16 bits, the first time it is called.
 - **Registers, not a stack:** the translator knows where in the frame each value is, so
@@ -180,7 +189,8 @@ WASM HOLA
 
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
 host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, the queue, threads' stacks
-of 256 KB, and `CMS` in `PARSE SOURCE`); and four patches: `environments.patch`: those of CMS;
+of 256 KB, and `CMS` in `PARSE SOURCE`); and five patches: `environments.patch`: those of CMS;
+`names.patch`: a name with a blank is a fileid, not a path;
 `directories.patch`: capitals, and to look for directories without the size of each file;
 `probe-again.patch`: ooRexx asks if the stack is low only when it is deeper than ever before,
 and a second recursion may take more in each level; and `small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. Then, with

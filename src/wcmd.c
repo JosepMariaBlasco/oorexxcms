@@ -61,17 +61,8 @@ static int isexec(char *s)
         if (i < 8) id[i] = s[i];
     return i && id[0] != '*' && !CMSfileState(id, &p);
 }
-/* SVC 202, and not CMScommand, which makes capitals. PL: tokens of 8 and
+/* wsvc202, and not CMScommand, which makes capitals. T: tokens of 8 and
    a fence; EP: where the command, its arguments and their end are */
-static int svc202(char *pl, char **ep, int how)
-{
-    register int r0 __asm__("0"); register int r1 __asm__("1");
-    register int rf __asm__("15");
-    r0 = (int)ep; r1 = (int)pl | how << 24; rf = 0;
-    __asm__ __volatile__(" SVC 202\n DC AL4(1)"
-        : "+r"(rf), "+r"(r0), "+r"(r1) : : "14", "memory");
-    return rf;
-}
 static int cmscmd(char *s, int kind)
 {
     static double al[CMAX + 8];
@@ -90,7 +81,7 @@ static int cmscmd(char *s, int kind)
     ep[0] = p; while (*p && *p != ' ' && *p != '(') p++;
     while (*p == ' ') p++;
     ep[1] = p; ep[2] = b + strlen(b); ep[3] = ep[4] = ep[5] = 0;
-    return svc202(t, ep, kind ? 0x01 : 0x0B);
+    return wsvc202(t, ep, kind ? 0x01 : 0x0B);
 }
 /* what a command writes: the console goes to our reader, and from
    there to a file */
@@ -350,6 +341,27 @@ static int stlow(Thr *t, Fn *f, cell *a)
            t->lim - t->sp < (t->lim - t->stk) >> 2;
     return R_OK;
 }
+/* a path or a fileid, its length, an address of 20 bytes: the file, as CMS
+   has it, Prueba DATA A1, and its length; 0 if it is not there */
+static int fileid(Thr *t, Fn *f, cell *a)
+{
+    Mem *m = t->fr[t->nf - 1].f->in->mm[0]; u8 b[256]; char id[20];
+    u32 l, mt, n = 0; int i;
+    (void)f;
+    if (!INMEM(m, a[0], a[1]) || !INMEM(m, a[2], 20)) {
+        t->msg = "WASM/CMS: address out of bounds"; return R_TRAP;
+    }
+    if (a[1] <= sizeof b) {
+        mget(m, a[0], b, a[1]);
+        if (wpath(b, a[1], id) == P_FILE && !wfstat(id, &l, &mt))
+            for (i = 0; i < 18; i++) {
+                if (i == 8 || i == 16) b[n++] = 0x20;
+                if (id[i] != ' ') b[n++] = (u8)toasc((u8)id[i]);
+            }
+        mput(m, a[2], b, n);
+    }
+    a[0] = n; return R_OK;
+}
 int wcmres(Imp *im, Ext *x)
 {
     Host h;
@@ -369,6 +381,8 @@ int wcmres(Imp *im, Ext *x)
         h = stget; if (im->ty->np != 2 || im->ty->rc != 1) return 0;
     } else if (sameas(im->nam.s, im->nam.n, "stack_low")) {
         h = stlow; if (im->ty->np || im->ty->rc != 1) return 0;
+    } else if (sameas(im->nam.s, im->nam.n, "file_id")) {
+        h = fileid; if (im->ty->np != 3 || im->ty->rc != 1) return 0;
     } else if (sameas(im->nam.s, im->nam.n, "terminal_only")) {
         h = setto; if (im->ty->np || im->ty->rc) return 0;
     } else return 0;
