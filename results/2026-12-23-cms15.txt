@@ -9,7 +9,8 @@ The machine: ESA mode, 32 MB, 370ACCOM and CMS370AC off; disks of 4K blocks.
                                             command and of an EXEC (CMS Pipelines): right
   REXXCPS 2.2, 10 x 30                      4,292 clauses per second (22,748 on our Hercules)
 
-The user says that the native REXX (REXX370 4.02) is 5 to 6 times as fast there; the figure was not noted.
+The native REXX there (REXX370 4.02 01 Dec 1998), run by the user at 16:50, REXXCPS 2.2 too, 10 x 10:
+25,037 clauses per second (4.0 s; CPU 3.97). It is 5.8 times as fast as ours.
 What CP answers to a command with no WITH OUTPUT (QUERY TIME) is not in the file of results: it goes
 to the terminal by DIAGNOSE 8, and the PIPE of the kit does not see it.
 
