@@ -48,7 +48,7 @@ if from <= 2 then do                    /* the files */
 end
 if from <= 3 then do                    /* the module */
   call step 3 'LOAD and GENMOD'
-  'LOAD WASM (CLEAR ORIGIN 200000 RESET @@MAIN NOAUTO NOLIBE'; l = rc
+  'LOAD WASM (CLEAR ORIGIN 200000 NOAUTO NOLIBE'; l = rc
   if l = 0 then 'GENMOD WASM MODULE A'  /* at once: nothing between    */
   g = rc; call out 'LOAD: rc' l; if l <> 0 then exit 1
   call out 'GENMOD: rc' g; if g <> 0 then exit 1

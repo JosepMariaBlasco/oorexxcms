@@ -15,3 +15,11 @@ What CP answers to a command with no WITH OUTPUT (QUERY TIME) is not in the file
 to the terminal by DIAGNOSE 8, and the PIPE of the kit does not see it.
 
 Not tried there: LINEIN from the terminal (WAITRD, direct), and the official tests.
+
+Seen after it, on VM/370: with RESET @@MAIN in the LOAD, WASM MODULE runs in the session which made it and
+in a new one ends in an operation exception at 20019A (it starts at the beginning of the module, not
+at its entry). Without it, right: the END card of WMAIN says where. The kit had it; not known if the
+module made on CMS 15 has the same. In case it does: the new CMS15 EXEC, step 3.
+
+How much there is for data (7 MB of linear memory at most): 15,250 strings of 100 characters, in an array;
+then Error 5.
