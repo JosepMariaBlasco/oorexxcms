@@ -111,6 +111,14 @@ VM/ESA (CMS level 15), `results/2026-12-23-native.txt`. The environments are:
 
 In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
 
+## A later CMS (VM/ESA)
+
+`kit/` prepares it: **not run there yet** (`results/2026-12-23-cms15-kit.txt`). Two files go
+to a disk A: `WASMKIT BIN` (binary, F 80) and `CMS15 EXEC` (text), which takes the files out,
+makes `WASM MODULE` there, tries it and writes `CMS15 RESULTS`. `kit/deck.py` makes one TEXT with the
+C library inside, and `kit/mkkit.py`, the kit. `wnewcm` (`src/wfile.c`) tells which CMS it is: in a
+later one nothing is read from its tables.
+
 ## Design
 
 - **Plain C89, for the GCC 3.2.3 of VM/370.** No 64-bit integers (that compiler
@@ -156,6 +164,7 @@ In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
 | `oorexx/` | compiling ooRexx for it |
 | `cms/` | preparing and sending the sources; `wfast.asm`, the assembler |
 | `tests/` | the runner of the official tests |
+| `kit/` | for a later CMS: one TEXT, and an EXEC that installs and tries it |
 
 ## Tests
 

@@ -93,6 +93,7 @@ static void fence(void)
 {
     char b[64]; u32 lo = modlo & ~4095u, hi = (modhi + 4095) & ~4095u;
     u32 f = NW(FREELOWE); u8 *p = 0, *q = 0;
+    if (wnewcm()) return;                /* there CMS does know it */
     if (fen || lo < 0x30000 || f < hi) return;
     memcpy(b, (char *)lo, 64); loccnt(0x20000);
     if (f > hi) p = wsget(f - hi);       /* first what is over us */
@@ -112,8 +113,8 @@ static void unfenc(void)
 }
 static int cmscmd(char *s, int kind)
 {
-    static double al[CMAX + 8];
-    char b[CMAX + 8], *t = (char *)al, *p, *q, *ep[6]; int i, n = 0;
+    static double al[CMAX + 88];
+    char b[CMAX + 88], *t = (char *)al, *p, *q, *ep[6]; int i, n = 0;
     if (!kind && isexec(s)) sprintf(b, "EXEC %s", s); else strcpy(b, s);
     for (p = b; *p; ) {
         while (*p == ' ') p++;
@@ -130,12 +131,31 @@ static int cmscmd(char *s, int kind)
     ep[1] = p; ep[2] = b + strlen(b); ep[3] = ep[4] = ep[5] = 0;
     fence(); return wsvc202(t, ep, kind ? 0x01 : 0x0B);
 }
+static void fromf(char *id)              /* from a file, and erase it */
+{
+    int n, fd;
+    if (wfopen(id, O_RD, &fd)) return;
+    n = (int)fils[fd].d->len; cout = (u8 *)malloc((u32)n + 1);
+    if (cout) { memcpy(cout, fils[fd].d->b, (u32)n); ncout = (u32)n; }
+    wfclos(fd); wfunln(id);
+}
+/* a later CMS has CMS Pipelines: it catches what a command writes. The
+   end of a stage is X'01', which no command has */
+static int topipe(char *s, int kind)
+{
+    char b[CMAX + 80], id[20];
+    memcpy(id, "WASMCMS CMSUT2  A1", 19); CMSfileErase(id);
+    sprintf(b, "PIPE (STAGESEP 01) %s %s\1> WASMCMS CMSUT2 A1",
+        kind ? "COMMAND" : "CMS", s);
+    kind = cmscmd(b, 1); fromf(id); return kind;
+}
 /* what a command writes: the console goes to our reader, and from
    there to a file */
 static int tofile(char *s, int kind)
 {
-    char b[RMAX], o[32]; int rc, n = 0, fd;
+    char b[RMAX], o[32]; int rc, n = 0;
     static char id[20];
+    if (wnewcm()) return topipe(s, kind);
     diag8("QUERY VIRTUAL CONSOLE", b, RMAX - 1, &n); b[n] = 0;
     if (strstr(b, "TERM START")) {
         printf("WSM009E The console is spooled already\n"); return NOTF;
@@ -151,12 +171,7 @@ static int tofile(char *s, int kind)
         diag8("CLOSE CONSOLE PURGE", b, RMAX, &n);
     }
     diag8("SPOOL CONSOLE STOP TERM OFF", b, RMAX, &n);
-    if (id[0] && !wfopen(id, O_RD, &fd)) {
-        n = (int)fils[fd].d->len; cout = (u8 *)malloc((u32)n + 1);
-        if (cout) { memcpy(cout, fils[fd].d->b, (u32)n);
-                    ncout = (u32)n; }
-        wfclos(fd); wfunln(id);
-    }
+    if (id[0]) fromf(id);
     id[0] = 0; return rc;
 }
 static void sput(char *s, int lifo)
@@ -168,9 +183,18 @@ static int sget(char *b) { return CMSconsoleRead(b); }
    X'D60': the first line, the last, how many. X'54C', X'550' and X'55C'
    are those of the terminal, but the last counts both, and the first can
    be the stack's. The stack goes away while we read */
+static int tdirct(char *b)               /* a later CMS: WAITRD, direct */
+{
+    static double al[2]; char *t = (char *)al; int n;
+    memcpy(t, "WAITRD  ", 8); *(char **)(t + 8) = b; t[8] = 1;
+    t[12] = 'T'; t[13] = 'D'; *(short *)(t + 14) = 130;
+    n = wsvc202(t, 0, 0) ? 0 : *(u16 *)(t + 14); b[n] = 0; return n;
+}
 static int tget(char *b)
 {
-    u32 f = NW(0xD60), l = NW(0xD64), k = NW(0xD68); int n, o;
+    u32 f, l, k; int n, o;
+    if (wnewcm()) return tdirct(b);
+    f = NW(0xD60); l = NW(0xD64); k = NW(0xD68);
     if (!f || !k) return CMSconsoleRead(b);
     o = skey(0);
     if (NW(0x54C) == f) { NW(0x54C) = 0; NW(0x550) = 0; }

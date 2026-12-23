@@ -1,0 +1,31 @@
+Can this run on a later CMS (CMS level 15, VM/ESA 2.4)? What was prepared, 23 December 2026.
+NOT RUN THERE YET: all that follows was seen on VM/370 CE V1R1.2.
+
+What was in the way, and what was done:
+  the C library       VM/370 has GCCLIB resident, and our module had only stubs that jump to it.
+                      Now it is inside: 37 CSECTs, 5,681 cards, no name left without its address.
+  the MODULE          is made there, from one TEXT, with its own LOAD and GENMOD (ORIGIN 200000).
+  tables of CMS       the fence, the directories and the read of the terminal used addresses and
+                      tables that we know only of VM/370. DIAGNOSE 0 says which system it is
+                      (wnewcm, in src/wfile.c), and in a later one:
+    disks, read only  the flags that STATE gives with the FST
+    directories       LISTFILE (LIFO, and as many lines from the stack as there are more
+    terminal          WAITRD, T and D: direct, not the stack
+    WITH OUTPUT       CMS Pipelines
+    fence             none: that CMS knows where the module is
+
+Where that comes from: CMS Macros and Functions Reference (SC24-6262-73) says that SVC 202, DMSFREE,
+DMSFRET and WAITRD still work in 24 bits; and the data areas of z/VM 7.3 on IBM's web have the FST
+flags. They are of a system later than CMS 15.
+
+Tried on VM/370, with wnewcm made to say yes: directories, files, names and the terminal with
+lines in the stack give the same as the old way. Pipelines is not there: not tried at all.
+The kit (kit/): complete on VM/370, all its 13 steps; REXXCPS, 22,748.
+
+Official tests with this code: 27,289 and 799 of 808 on x86-64 (sanitizers), s390x and VM/370.
+
+Seen on the way, on VM/370, and not solved:
+  - After a LOAD of WASM in the same session, each command from ooRexx says DMSFRE159T, no storage,
+    and the fence is not made; the command runs. After an IPL, no.
+  - WITH OUTPUT of an EXEC, when WASM itself was called from an EXEC of bREXX: the output goes to the
+    terminal. From the command line it is caught.

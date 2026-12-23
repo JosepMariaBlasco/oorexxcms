@@ -1,0 +1,112 @@
+/* CMS15 EXEC: puts WASM/CMS, from WASMKIT BIN A, on this CMS and     */
+/* tries it. CMS15 [step] begins at a step, after something went      */
+/* wrong. What it finds goes to CMS15 RESULTS A                       */
+trace o; address command
+arg from .; if from = '' then from = 1
+if \datatype(from, 'W') then do; say 'CMS15 [step]'; exit 24; end
+'STATE WASMKIT BIN A'
+if rc <> 0 then do; say 'WASMKIT BIN A is not here'; exit 28; end
+'MAKEBUF'
+if from = 1 then call check
+call out '=== CMS15, from step' from date('O') time()
+
+if from <= 1 then do                    /* what this system is */
+  call step 1 'the system'
+  parse version v; call out v
+  call out 'DIAG 0 begins <'left(d0(), 8)'>'
+  call cp 'QUERY CPLEVEL'; call cp 'QUERY VIRTUAL STORAGE'
+  call cp 'QUERY SET'
+  'QUERY CMSLEVEL (STACK'; call stk
+  'QUERY CMS370AC (STACK'; call stk
+  'QUERY DISK (STACK'; call stk
+  'LISTFILE CTC* EXEC A (LIFO'; call out 'LISTFILE (LIFO: rc' rc
+  call stk
+  'PIPE (STAGESEP 01) COMMAND QUERY CMSLEVEL'd2c(1)'> ZQPIPE DATA A1'
+  call out 'PIPE (STAGESEP 01): rc' rc
+  'ERASE ZQPIPE DATA A'; call out 'ERASE of its file: rc' rc
+end
+if from <= 2 then do                    /* the files */
+  call step 2 'the files of the kit'
+  'EXECIO 1 DISKR WASMKIT BIN A 1 (VAR L'
+  parse var l id n .; if id <> '*WASMKIT' then call bad 'not the kit'
+  'EXECIO' n 'DISKR WASMKIT BIN A 2 (STEM D.'; m = n + 2
+  do i = 1 to n
+    parse var d.i fn ft k .
+    'ERASE' fn ft 'A'; at = m; left = k
+    do while left > 0
+      c = min(left, 2000)
+      'EXECIO' c 'DISKR WASMKIT BIN A' at '(STEM X.'
+      if rc <> 0 then call bad 'reading' fn ft 'rc' rc
+      'EXECIO' c 'DISKW' fn ft 'A1 0 F 80 (STEM X.'
+      if rc <> 0 then call bad 'writing' fn ft 'rc' rc
+      at = at + c; left = left - c
+    end
+    'FINIS' fn ft 'A'; m = m + k; drop x.
+    call out left(fn ft, 18) k 'records'
+  end
+  'FINIS WASMKIT BIN A'
+end
+if from <= 3 then do                    /* the module */
+  call step 3 'LOAD and GENMOD'
+  'LOAD WASM (CLEAR ORIGIN 200000 RESET @@MAIN NOAUTO NOLIBE'; l = rc
+  if l = 0 then 'GENMOD WASM MODULE A'  /* at once: nothing between    */
+  g = rc; call out 'LOAD: rc' l; if l <> 0 then exit 1
+  call out 'GENMOD: rc' g; if g <> 0 then exit 1
+end
+if from <= 4 then call run 4 'HOLA uno dos'
+if from <= 5 then call run 5 'HILOS'
+if from <= 6 then call run 6 'PRIMOS 100000'
+if from <= 7 then do
+  'EXECIO 1 DISKR WASMKIT BIN A 1 (VAR L'; 'FINIS WASMKIT BIN A'
+  parse var l . . len .
+  call run 7 'TRIM REXX.IMG' len
+end
+if from <= 8 then call run 8 'REXX HOLA.REX'
+if from <= 9 then call run 9 'REXX FICH.REX'
+if from <= 10 then call run 10 'REXX NOMBRES.REX'
+if from <= 11 then call run 11 'REXX DIR.REX'
+if from <= 12 then call run 12 'REXX ORDENES.REX'
+if from <= 13 then call run 13 'REXX CPS.REX'
+call out '=== the end'
+say; say 'All done: the results are in CMS15 RESULTS A'
+'DROPBUF'; exit 0
+
+check: procedure                        /* nothing of yours is erased */
+  f = 'WASM TEXT, WASM MODULE, HOLA WASM, HILOS WASM, PRIMOS WASM,',
+    'TRIM WASM, REXX WASM, REXX IMG, HOLA REX, FICH REX, NOMBRES REX,',
+    'DIR REX, ORDENES REX, CPS REX, HOLAEXEC EXEC, CMS15 RESULTS,'
+  bad = 0
+  do while f <> ''
+    parse var f n ',' f; 'STATE' n 'A'
+    if rc = 0 then do; say n 'A is here already'; bad = 1; end
+  end
+  if bad then do
+    say 'Nothing done. If they are from this kit, begin with CMS15 2'
+    exit 4
+  end
+  return
+
+run: parse arg st what                  /* WASM, and what it writes */
+  call step st 'WASM' what
+  q = queued(); p = 0
+  if haspipe() then do
+    'PIPE (STAGESEP 01) CMS WASM' what || d2c(1)'> ZQOUT DATA A1'
+    r = rc; 'EXECIO * DISKR ZQOUT DATA A 1 (FINIS STEM O.'
+    if rc = 0 then do i = 1 to o.0; call out o.i; end
+    'ERASE ZQOUT DATA A'
+  end
+  else do; address cms 'WASM' what; r = rc; end
+  call out '--- rc' r', stack' q queued()
+  return
+haspipe: 'STATE PIPE MODULE *'; return rc = 0
+
+step: parse arg k t
+  call out '=== step' k':' t; return
+stk: do while queued() > 0; parse pull l; call out ' ' l; end; return
+cp: parse arg c; 'EXECIO * CP (STRING' c
+  call stk; return
+d0: signal on syntax name nod0; return diag(0)
+nod0: return '?'
+bad: parse arg t; call out '***' t; exit 8
+out: parse arg o_; say o_; if o_ = '' then o_ = ' '
+  'EXECIO 1 DISKW CMS15 RESULTS A (FINIS VAR O_'; return

@@ -139,6 +139,60 @@ static int sdisk(int c)
     memcpy(w, "*       *       A1", 19); w[16] = (char)c; w[17] = ' ';
     return state(w, &p) != 36;
 }
+/* a CMS later than that of VM/370? DIAGNOSE 0 begins with the name of the
+   system. The tables of CMS that we know are only those of VM/370 */
+int wnewcm(void)
+{
+    static int is = -1; static double al[5]; char *t = (char *)al;
+    register int r2 __asm__("2"); register int r3 __asm__("3");
+    if (is >= 0) return is;
+    r2 = (int)t; r3 = 40;
+    __asm__ __volatile__(" DC X'83230000'"
+        : "+r"(r3) : "r"(r2) : "memory");
+    return is = differ(t, "VM/370  ", 8);
+}
+/* there, what STATE says of any file of a disk: 0, it is not there, or
+   its flags: X'80', to be written; X'40', an extension. 1 if unknown */
+static int sflag(int c)
+{
+    CMSFILEINFO *p; char w[20]; int rc;
+    memcpy(w, "*       *       A1", 19); w[16] = (char)c; w[17] = ' ';
+    rc = state(w, &p); if (rc == 36) return 0;
+    return rc ? 0x81 : ((u8 *)p)[31] | 1;
+}
+/* and its files: LISTFILE puts them over what is in the stack, and we
+   take as many lines as there are more */
+static int slist(int c, int (*see)(char *id, int file, int sys), int sys)
+{
+    static double al[8]; char *t = (char *)al, id[20], b[300];
+    int n, k, e = 0;
+    memcpy(t, "LISTFILE*       *               (       LIFO    ", 48);
+    t[24] = (char)c; memset(t + 48, 0xFF, 8);
+    n = CMSstackQuery(); k = wsvc202(t, 0, 0);
+    if (k && k != 28) e = E_IO;
+    for (n = CMSstackQuery() - n; n > 0; n--) {
+        memset(b, ' ', 24); k = CMSconsoleRead(b);
+        if (k >= 0 && k < 24) b[k] = ' ';
+        memcpy(id, b, 8); memcpy(id + 8, b + 9, 8); id[18] = 0;
+        id[16] = (char)c; id[17] = b[19];
+        if (!e && b[0] != ' ') e = see(id, 1, sys);
+    }
+    return e;
+}
+static int snew(int disk, int (*see)(char *id, int file, int sys))
+{
+    static char l[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    char *p, id[20]; int f, sys, e = 0;
+    for (p = l; *p && !e; p++) {
+        if (disk != '*' && disk != *p) continue;
+        f = sflag(*p); if (!f) continue;
+        sys = *p == 'S' || (f & 0xC0) == 0x40;   /* as Y/S */
+        memset(id, ' ', 18); id[18] = 0; id[16] = *p;
+        e = see(id, 0, sys);
+        if (!e && (disk != '*' || !sys)) e = slist(*p, see, sys);
+    }
+    return e;
+}
 /* every disk (FILE = 0) and every file, from the directories which CMS
    has in storage: the active disk tables, and blocks of entries of 40
    with the next block after them. The first one has before it the length
@@ -147,6 +201,7 @@ static int sdisk(int c)
 static int sdir(int disk, int (*see)(char *id, int file, int sys))
 {
     u8 *d, *b, *q; char id[20]; int sys, e = 0; u32 n, k;
+    if (wnewcm()) return snew(disk, see);
     for (d = (u8 *)AT((u8 *)0, 0x644); d && !e; d = (u8 *)AT(d, 8)) {
         if (!(d[0x46] & 0x60) || d[0x47] & 5) continue;  /* of OS, DOS */
         if (disk != '*' && d[0x44] != disk) continue;
@@ -168,7 +223,9 @@ static int sdir(int disk, int (*see)(char *id, int file, int sys))
 }
 static int sro(int c)                    /* a disk only to be read? */
 {
-    u8 *d = (u8 *)AT((u8 *)0, 0x644);
+    u8 *d;
+    if (wnewcm()) { int f = sflag(c); return f && !(f & 0x80); }
+    d = (u8 *)AT((u8 *)0, 0x644);
     while (d && d[0x44] != c) d = (u8 *)AT(d, 8);
     return d && d[0x46] & 0x40;
 }
