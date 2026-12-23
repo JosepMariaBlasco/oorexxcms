@@ -77,6 +77,7 @@ int main(int argc, char **argv)
     if (!rc) rc = wsched(t);
     e = wfend();
     if (e) printf("WSM007E A file could not be written: error %d\n", e);
+    wcmend();
     if (rc == R_TRAP || rc == R_THROW) {
         printf("WSM006E Trap: %s\n", t->msg); return 40;
     }

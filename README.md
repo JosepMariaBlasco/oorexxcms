@@ -100,10 +100,10 @@ VM/ESA (CMS level 15), `results/2026-12-23-native.txt`. The environments are:
 - **`LINEIN()` and `PARSE LINEIN` read the terminal, and never the stack**; `LINES()` and
   `CHARS()` of it are always 1. `PULL` reads the stack, and then the terminal. (Other modules
   read the stack first, as the programs of CMS do: `terminal_only`, in `src/wcmd.c`.)
-- `WASM` is loaded at X'200000', so that a command does not fall on it: programs of up to
-  2 MB. Under ooRexx there are 4.6 MB free, but WASM is in the middle and CMS does not know it.
-  Those which need more (`HELLO MODULE`, 10 MB), or more than 2 MB (`GCC`), end in an abend
-  that takes WASM with them: `results/2026-12-23-storage.txt`. `WASM` cannot run inside `WASM` (nor from an EXEC).
+- `WASM` is loaded at X'200000', so that a command does not fall on it, and a command has what is
+  below: 1.6 MB. CMS is told so (`fence`, in `src/wcmd.c`): a bigger one (`GCC`) gives an error,
+  and one that asks for more without looking (`HELLO MODULE`) ends in an abend that takes WASM with it,
+  but not CMS: `results/2026-12-23-storage.txt`. `WASM` cannot run inside `WASM` (nor from an EXEC).
 - For other modules: the imports of `wasmcms` (`src/wcmd.c`): `command`, `output_length`,
   `output_copy`, `stack_put`, `stack_count`, `stack_get`, `terminal_only`; `file_id`, what CMS calls
   a file (`Prueba DATA A1`); and `stack_low`: 1 if less than a quarter

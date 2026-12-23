@@ -22,5 +22,25 @@ Why commands failed. Both end in abend 80A, no storage:
 From a small program HELLO runs, and the memory of WASM is as it was. GCC, from the same one:
 operation exception inside WASM.
 
-What is free goes OVER the WASM module, at X'200000': CMS does not know that it is there. A
-command that uses more than 1.9 MB writes on it. Not solved.
+What is free went OVER the WASM module, at X'200000': CMS did not know that it was there, and a
+command that used more than 1.9 MB wrote on it.
+
+The fence (fence and unfenc, in src/wcmd.c). At the first command we ask CMS (DMSFREE) for the
+pages where our module is, and leave in its list of free storage what is over them; we give
+them back at the end. So its tables are right, and if there is an abend it takes them back. For
+it to give them, LOCCNT (the end of the last program loaded, which DMSFREE does not cross) is
+lowered. What a command leaves behind goes over us: when we took for ourselves all that is over us
+too, it went below, and CMS would not load WASM again. DMSFRE ASSEMBLE is on MAINT 393.
+
+With it:
+  what a command has             1,640 KB in one piece, and by DMSFREE also what is over us
+  GCC                            RC 28, storage exceeded; ooRexx goes on
+  HELLO MODULE                   abend 80A, as before; after it CMS has all its storage, with no IPL
+  3,000 lines of 100 stacked     all of them right, and CMS has all its storage at the end
+  after nativo.exec              CMS has 4,504 KB in one piece, the same as without the fence: something
+                                 that a command leaves in it (which one, not looked for)
+  time of nativo.exec            1.97 s of CPU; 1.92 without it
+Without WASM, GCC needs 4.4 MB. It is not for ooRexx to run it: an EXEC or bREXX can.
+
+The programs of 2026-12-23-native.txt and -names.txt give the same; REXXCPS, 25,002. Official tests
+as before (x86-64 with sanitizers, s390x); not repeated on CMS.

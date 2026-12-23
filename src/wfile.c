@@ -368,7 +368,7 @@ int wpath(u8 *s, u32 n, char *id)
 #define CUSH 0x40000u
 #if CMS
 /* DMSFREE and DMSFRET, of N bytes (CMSmemoryAlloc gives up to 1 MB) */
-static u8 *cmsget(u32 n)
+u8 *wsget(u32 n)
 {
     register int r0 __asm__("0"); register int r1 __asm__("1");
     register int rf __asm__("15");
@@ -377,7 +377,7 @@ static u8 *cmsget(u32 n)
         : "+r"(rf), "+r"(r0), "+r"(r1) : : "14", "memory");
     return rf ? 0 : (u8 *)r1;
 }
-static void cmsput(u8 *p, u32 n)
+void wsput(u8 *p, u32 n)
 {
     register int r0 __asm__("0"); register int r1 __asm__("1");
     register int rf __asm__("15");
@@ -389,7 +389,7 @@ static void cmsput(u8 *p, u32 n)
 static void bfree(Node *d)
 {
 #if CMS
-    if (d->big) { cmsput(d->b, d->cap); d->b = 0; return; }
+    if (d->big) { wsput(d->b, d->cap); d->b = 0; return; }
 #endif
     free(d->b); d->b = 0;
 }
@@ -399,7 +399,7 @@ static u8 *balloc(Node *d, u32 c)
 #if CMS
     if (c >= BIGB) {
         char *q = (char *)malloc(CUSH);
-        p = cmsget(c);
+        p = wsget(c);
         if (q) free(q);
         if (!p) return 0;
         if (d->b) { memcpy(p, d->b, d->len); bfree(d); }

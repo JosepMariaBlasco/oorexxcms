@@ -63,6 +63,53 @@ static int isexec(char *s)
 }
 /* wsvc202, and not CMScommand, which makes capitals. T: tokens of 8 and
    a fence; EP: where the command, its arguments and their end are */
+/* storage of the nucleus, and its key */
+#define NW(a) (*(volatile u32 *)(a))
+#define NH(a) (*(volatile u16 *)(a))
+static int skey(int k)                   /* the storage key; the old one */
+{
+    register int r2 __asm__("2"); register int r3 __asm__("3");
+    r3 = k;                              /* IPK; SPKA 0(3) */
+    __asm__ __volatile__(" DC X'B20B0000'\n DC X'B20A3000'"
+        : "=&r"(r2) : "r"(r3) : "memory");
+    return r2 & 0xF0;
+}
+/* A fence. A command is loaded at X'20000', and for CMS all that is from
+   its end to FREELOWE is free: also this program, which is in the middle.
+   So, from the first command until we end, we have asked CMS for the pages
+   where we are, and what is over them is in its list of free storage: from
+   there it takes what a command leaves, as lines in the stack, and not from
+   below us, where it would not let WASM be loaded again. If there is an
+   abend, CMS takes our pages back. DMSFREE does not go below LOCCNT, the
+   end of the last program loaded; it and DMSFRET can write at the
+   beginning of a block, which here is our first instructions. MODLO and
+   MODHI: where we are, FRSTLOC and LASTLOC when WASM starts */
+#define FREELOWE 0x514
+#define LOCCNT 0x574
+static u32 modlo, modhi, fen;            /* FEN: how much we have */
+static void loccnt(u32 v)
+{ int o = skey(0); NW(LOCCNT) = v; skey(o); }
+static void fence(void)
+{
+    char b[64]; u32 lo = modlo & ~4095u, hi = (modhi + 4095) & ~4095u;
+    u32 f = NW(FREELOWE); u8 *p = 0, *q = 0;
+    if (fen || lo < 0x30000 || f < hi) return;
+    memcpy(b, (char *)lo, 64); loccnt(0x20000);
+    if (f > hi) p = wsget(f - hi);       /* first what is over us */
+    if (f == hi || p == (u8 *)hi) q = wsget(hi - lo);
+    if (q == (u8 *)lo) fen = hi - lo;
+    else if (q) wsput(q, hi - lo);
+    if (p) wsput(p, f - hi);
+    memcpy((char *)lo, b, 64);
+}
+static void unfenc(void)
+{
+    char b[64]; u32 lo = modlo & ~4095u;
+    if (!fen) return;
+    memcpy(b, (char *)lo, 64); wsput((u8 *)lo, fen); fen = 0;
+    /* if we are in the list of what is free, the list is there */
+    if (NW(FREELOWE) > lo) memcpy((char *)lo, b, 64);
+}
 static int cmscmd(char *s, int kind)
 {
     static double al[CMAX + 8];
@@ -81,7 +128,7 @@ static int cmscmd(char *s, int kind)
     ep[0] = p; while (*p && *p != ' ' && *p != '(') p++;
     while (*p == ' ') p++;
     ep[1] = p; ep[2] = b + strlen(b); ep[3] = ep[4] = ep[5] = 0;
-    return wsvc202(t, ep, kind ? 0x01 : 0x0B);
+    fence(); return wsvc202(t, ep, kind ? 0x01 : 0x0B);
 }
 /* what a command writes: the console goes to our reader, and from
    there to a file */
@@ -121,16 +168,6 @@ static int sget(char *b) { return CMSconsoleRead(b); }
    X'D60': the first line, the last, how many. X'54C', X'550' and X'55C'
    are those of the terminal, but the last counts both, and the first can
    be the stack's. The stack goes away while we read */
-#define NW(a) (*(volatile u32 *)(a))
-#define NH(a) (*(volatile u16 *)(a))
-static int skey(int k)                   /* the storage key; the old one */
-{
-    register int r2 __asm__("2"); register int r3 __asm__("3");
-    r3 = k;                              /* IPK; SPKA 0(3) */
-    __asm__ __volatile__(" DC X'B20B0000'\n DC X'B20A3000'"
-        : "=&r"(r2) : "r"(r3) : "memory");
-    return r2 & 0xF0;
-}
 static int tget(char *b)
 {
     u32 f = NW(0xD60), l = NW(0xD64), k = NW(0xD68); int n, o;
@@ -180,6 +217,12 @@ static int sget(char *b)
     return (int)strlen(b);
 }
 #endif
+void wcmend(void)                        /* the last thing that is done */
+{
+#if CMS
+    unfenc();
+#endif
+}
 static int tonly;
 int wgetc(void)
 {
@@ -367,6 +410,11 @@ int wcmres(Imp *im, Ext *x)
     Host h;
     if (im->kind != K_FUN || !sameas(im->mod.s, im->mod.n, "wasmcms"))
         return 0;
+#if CMS
+    if (!modlo && NW(0x56C) < (u32)wcmres && (u32)wcmres < NW(0x570)) {
+        modlo = NW(0x56C); modhi = NW(0x570);
+    }
+#endif
     if (sameas(im->nam.s, im->nam.n, "command")) {
         h = run; if (im->ty->np != 6 || im->ty->rc != 1) return 0;
     } else if (sameas(im->nam.s, im->nam.n, "output_length")) {
