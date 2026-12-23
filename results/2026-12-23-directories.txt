@@ -22,3 +22,8 @@ counted: with all of it in storage, /y/*.* F killed WASM.
 
 Official tests as before (x86-64 with sanitizers, s390x): 27,289 of 27,289; 799 of 808. Not
 repeated on CMS. REXXCPS on VM/370: 24,960.
+
+Names with small letters: CMS tells them apart. COPYFILE HOLA REX A Prueba EXEC A, in an EXEC,
+makes that file, and then STATE Prueba EXEC A gives 0 and STATE PRUEBA EXEC A, 28. The
+functions of the C library (CMSfileOpen, CMSfileState, CMScommand) turn names into capitals,
+and so do we: that file is neither listed nor opened.

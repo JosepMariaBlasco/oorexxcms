@@ -4,7 +4,7 @@
      {
          return hostFileNames()->isCaseSensitive(name);
      }
-+    return false;                        // CMS: HOLA REX is hola.rex
++    return false;                        // WASM/CMS makes them capitals
  #endif
  #if defined HAVE_PC_CASE_SENSITIVE || defined HAVE_FS_CASEFOLD_FL
      AutoFree tmp = strdup(name);

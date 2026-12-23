@@ -54,7 +54,9 @@ calls, or 500 methods.
   extensions), each name once, from the first disk that has it. So from `/`, `SysFileTree` with
   `S` gives a file twice, `/hola.rex` and `/a/hola.rex`: ask for `/a/*.rex`, or without `S`.
   A file with another name (`$BARSCR TEXT`) is not listed: it could not be opened either.
-- For ooRexx capitals do not matter in a name, as in CMS: `*.REX` finds `hola.rex`.
+- **A name is turned into capitals**, as most commands of CMS do, so for ooRexx they do not
+  matter: `*.REX` finds `hola.rex`. CMS itself does tell them apart, and a file can be called
+  `Prueba EXEC` (from an EXEC, for example): from here it cannot be opened and is not listed.
 - **Text**, unless the filetype is one of a list (`btype`, in `src/wfile.c`; more with
   `WASM (DAT PIC) NAME`): each record is a line, EBCDIC 1047 to UTF-8; what is not in
   Latin-1 is written as SUB (X'3F'). An empty line is a record with one blank. In files
@@ -69,7 +71,8 @@ calls, or 500 methods.
 
 From ooRexx, `ADDRESS CMS` is the environment a program starts in (also `""` and `SYSTEM`):
 in upper case, an EXEC, then a CMS command, then CP, and RC -3 with a FAILURE if nobody has
-it, as in the REXX of CMS. `ADDRESS COMMAND`: a CMS command as it is. `ADDRESS CP`: CP.
+it, as in the REXX of CMS. `ADDRESS COMMAND`: only a CMS command; in
+capitals too, for now, which is not what the REXX of CMS does (`CMScommand`, of the C library). `ADDRESS CP`: CP.
 
 - `WITH OUTPUT`: from CP, the answer of DIAGNOSE 8; from CMS, the console, spooled to our
   reader and read from there (`WASMCMS CMSUT2`). Not if it was spooled already. There is no
