@@ -28,3 +28,6 @@ The fence did not work with this, on VM/370: with holes in the list of free stor
 one of them and not what we asked for beside us, and a command had 3,408 KB, over us. Now we take the
 holes first (wsat, in src/wcmd.c): 1,640 KB, as it was, and CMS has all its storage at the end. After a
 LOAD in the same session it still fails, with DMSFRE159T.
+
+On the real VM/ESA 2.4 (CMS level 15), run by the user at 18:54: T=0.56/0.64. At 18:08, with modules read
+in blocks but no snapshot, 6.21/6.29.
