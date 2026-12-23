@@ -122,3 +122,44 @@ Thr *wthr(u32 cells, int frames)
     t->next = wthrs; wthrs = t;
     return t;
 }
+/* A snapshot (oorexx/snapshot.py): the memory as it was when a program
+   had already done what it always does. How many pieces; the address and
+   the length of each one, multiples of 4; and the pieces, with the bytes
+   of each word in the order of a big-endian machine: a copy, here */
+u32 g32le(u8 *p)
+{ return p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
+u32 g32be(u8 *p)
+{ return (u32)p[0] << 24 | (u32)p[1] << 16 | (u32)p[2] << 8 | p[3]; }
+int wimage(Mod *m, Mem *q)
+{
+    u8 *p = m->img, *d; u32 n, i, k, a, l;
+    if (m->nimg < 4) return 0;
+    n = g32le(p); if (n > (m->nimg - 4) / 8) return 0;
+    d = p + 4 + n * 8;
+    for (i = 0; i < n; i++) {
+        a = g32le(p + 4 + i * 8); l = g32le(p + 8 + i * 8);
+        if ((a | l) & 3 || l > m->nimg - (u32)(d - p) ||
+            !INMEM(q, a, l) || !mneed(q, a + l)) return 0;
+        if (BX) memcpy(q->d + a, d, l);
+        else for (k = 0; k < l; k++) q->d[a + (k ^ 3)] = d[k];
+        d += l;
+    }
+    return 1;
+}
+#if ('A' & 255) != 0xC1
+#include <stdio.h>
+int wsnap(Inst *in)
+{
+    FILE *f; char *s = getenv("WASMSNAP"); Mem *q = in->mm[0]; u32 i, v;
+    u8 b[4];
+    if (!s || !(f = fopen(s, "wb"))) return 0;
+    fprintf(f, "%u %u %u", q->pages, q->have, in->m->ngl);
+    for (i = 0; i < in->m->ngl; i++) fprintf(f, " %u", in->gl[i]->v[0]);
+    putc('\n', f);
+    for (i = 0; i < q->have; i += 4) {
+        mget(q, i, b, 4); v = (u32)fwrite(b, 1, 4, f);
+        if (v != 4) return 0;
+    }
+    return !fclose(f);
+}
+#endif

@@ -2,6 +2,7 @@
    (common/platform/hosted/SysWasmHost.hpp, interpreter/platform/hosted/
    SystemCommandsHosted.hpp), linked into rexx.wasm. Needs ORX_WASM */
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include "rexx.h"
@@ -22,6 +23,24 @@ IMPORT("file_id") int cmsFileId(const char *name, size_t length, char *buffer); 
 
 IMPORT("stack_low") int cmsStackLow(void);
 IMPORT("terminal_only") void cmsTerminalOnly(void);
+
+/* A snapshot (snapshot.py): what ooRexx does before it looks at its arguments is always the
+   same, and long: it reads rexx.img and puts right all the addresses in it. __main_void, of the C
+   library, reads the arguments and calls main() (--wrap: build.sh). With the memory of the
+   moment of cmsSnapshot(), a program begins in resume() */
+IMPORT("snapshot") void cmsSnapshot(void);
+int RexxInitialize(void) __asm__("_Z14RexxInitializev");   /* it is C++, in no header */
+int __real___main_void(void);
+int __wrap___main_void(void)
+{
+    RexxInitialize(); cmsSnapshot();
+    return __real___main_void();
+}
+__attribute__((export_name("resume"))) void resume(void)
+{
+    cmsTerminalOnly();                 /* the host does not know that it was asked for */
+    exit(__real___main_void());
+}
 
 /* The session queue is the program stack of CMS, as in its REXX: PUSH, QUEUE, PULL, QUEUED()
    and .stdque. The linker gives us these calls (--wrap: build.sh); the queues with a name

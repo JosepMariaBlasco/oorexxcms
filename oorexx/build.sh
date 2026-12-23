@@ -31,6 +31,7 @@ L="-Wl,-z,stack-size=524288"
 cmake -S oorexx -B build $C -DCMAKE_EXE_LINKER_FLAGS="$L"
 cmake --build build --target rexx_img -j"$(nproc)"
 for f in AddQueue PullFromQueue QueryQueue ClearQueue; do L="$L -Wl,--wrap=Rexx$f"; done
+L="$L -Wl,--wrap=__main_void"
 cmake -S oorexx -B build $C -DCMAKE_EXE_LINKER_FLAGS="$W/wasmcms.o $L"
 rm -f build/bin/rexx                         # CMake does not know that it needs it
 cmake --build build --target rexx_exe -j"$(nproc)"

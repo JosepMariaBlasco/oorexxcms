@@ -53,27 +53,22 @@ if from <= 3 then do                    /* the module */
   g = rc; call out 'LOAD: rc' l; if l <> 0 then exit 1
   call out 'GENMOD: rc' g; if g <> 0 then exit 1
 end
-if from <= 4 then call run 4 'HOLA uno dos'
-if from <= 5 then call run 5 'HILOS'
-if from <= 6 then call run 6 'PRIMOS 100000'
-if from <= 7 then do
-  'EXECIO 1 DISKR WASMKIT BIN A 1 (VAR L'; 'FINIS WASMKIT BIN A'
-  parse var l . . len .
-  call run 7 'TRIM REXX.IMG' len
+if from <= 4 then call run 4, 'HOLA uno dos'
+if from <= 5 then call run 5, 'HILOS'
+if from <= 6 then call run 6, 'PRIMOS 100000'
+n = 7
+do p_ = 1 to 6
+  f = word('HOLA FICH NOMBRES DIR ORDENES CPS', p_)
+  if from <= n then call run n, 'REXX' f'.REX'
+  n = n + 1
 end
-if from <= 8 then call run 8 'REXX HOLA.REX'
-if from <= 9 then call run 9 'REXX FICH.REX'
-if from <= 10 then call run 10 'REXX NOMBRES.REX'
-if from <= 11 then call run 11 'REXX DIR.REX'
-if from <= 12 then call run 12 'REXX ORDENES.REX'
-if from <= 13 then call run 13 'REXX CPS.REX'
 call out '=== the end'
 say; say 'All done: the results are in CMS15 RESULTS A'
 'DROPBUF'; exit 0
 
 check: procedure                        /* nothing of yours is erased */
   f = 'WASM TEXT, WASM MODULE, HOLA WASM, HILOS WASM, PRIMOS WASM,',
-    'TRIM WASM, REXX WASM, REXX IMG, HOLA REX, FICH REX, NOMBRES REX,',
+    'REXX WASM, HOLA REX, FICH REX, NOMBRES REX,',
     'DIR REX, ORDENES REX, CPS REX, HOLAEXEC EXEC, CMS15 RESULTS,'
   bad = 0
   do while f <> ''
@@ -86,7 +81,7 @@ check: procedure                        /* nothing of yours is erased */
   end
   return
 
-run: parse arg st what                  /* WASM, and what it writes */
+run: parse arg st, what                 /* WASM, and what it writes */
   call step st 'WASM' what
   q = queued(); p = 0
   if haspipe() then do

@@ -66,6 +66,9 @@ int main(int argc, char **argv)
     wonce = 1; wargc = argc - 1; wargv = argv + 1;
     t = wthr(65536u, 6000);
     in = winst(m, wasires, t, &rc);
+#if ('A' & 255) == 0xC1
+    if (in && m->img) wfmcut((u32)(m->img - p));
+#endif
     if (!in) { printf("WSM004E %s\n", werr); wcmend(); return 36; }
     for (i = 0; i < m->nex; i++)
         if (sameas(m->ex[i].nam.s, m->ex[i].nam.n, "_start")) break;

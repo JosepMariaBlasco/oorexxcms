@@ -1,0 +1,25 @@
+How long ooRexx takes to start, 23 December 2026. CPU, hola.rex, VM/370 CE V1R1.2 on our Hercules.
+
+  this morning                                                      0.93 s
+  modules read in blocks of 60 KB                                   0.62 to 0.75
+  a snapshot of the memory, after reading rexx.img                  0.30
+  and 1,709 functions already translated                            0.09
+
+What is left, ms: reading rexx.wasm 10, decoding it 9, tables 12, the 7 MB with the image 18 to 27, the
+program 15. In the third line, translating 565 functions took 187 of 270.
+
+The snapshot: ooRexx is run on Linux, by the same interpreter, until cmsSnapshot() (oorexx/wasmcms.cpp),
+before it reads its arguments; the memory and the globals go to a file, and oorexx/snapshot.py puts them
+in the module: 1.45 MB, with the bytes in the order of CMS, so that it is only a copy. The program begins
+in resume(). The translated code is the same everywhere, but for the numbers of the instructions, which
+are changed the first time that each function is called. Of those functions, the WebAssembly code is
+taken out. rexx.wasm: 3.1 MB; before, 1.4 and 1.4.
+
+Two things that were not in the memory, and had to be done always: the directory "/", which the
+interpreter opened when it was asked for its name, and that the terminal is read without the stack.
+Each thread copies one segment of data, its own variables: it has to stay.
+
+The same results as without it: 14 programs of tests/oorexx on Linux (with sanitizers) and the kit on
+VM/370. The time and RANDOM are new each time. Storage: 15,250 strings of 100, as before.
+Official tests with this code: 27,289 and 799 of 808, on x86-64, s390x and VM/370.
+REXXCPS: 23,815 and 28,581 (it varies).

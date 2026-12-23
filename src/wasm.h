@@ -77,6 +77,8 @@ typedef struct {                         /* a module, decoded */
     Type *ty; Imp *im; u32 *fty; Lim *tb, *mm; Gdef *gl; Exp *ex;
     Elem *el; Data *da; u8 **bod, **ben; u8 *decl;
     int start, hasdc, shared; u32 ndc;
+    u8 *img; u32 nimg;                   /* the memory of a snapshot */
+    u8 *pre; u32 npre;                   /* functions already translated */
 } Mod;
 struct Inst {
     Mod *m; Fn **fn; Tab **tb; Mem **mm; Glo **gl; Tag **tg;
@@ -208,4 +210,8 @@ W fpro(u32 a);
 W fromi(W a, int sgn);                   /* integer to f64 */
 u32 fromis(W a, int sgn);                /* integer to f32 */
 int ftoi(W a, int bits, int sgn, W *r);  /* 0 ok 1 NaN 2 low 3 high */
+u32 g32le(u8 *p);
+u32 g32be(u8 *p);
+int wimage(Mod *m, Mem *q);              /* 0 if it is not right */
+int wsnap(Inst *in);                     /* Linux: writes a snapshot */
 #endif

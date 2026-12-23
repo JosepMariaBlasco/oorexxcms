@@ -210,7 +210,6 @@ static int prestat(Thr *t, Fn *f, cell *a)
     (void)f;
     if (a[0] != 3) RET(E_BADF)
     NEED(a[1], 8)
-    fils[3].kind = P_DIR; fils[3].disk = '*';
     p32(m, a[1], 0); p32(m, a[1] + 4, 1);
     RET(0)
 }
@@ -448,6 +447,7 @@ static int spawn(Thr *t, Fn *f, cell *a)
 int wasires(Imp *im, Ext *x)
 {
     int i;
+    fils[3].kind = P_DIR; fils[3].disk = '*';    /* it is always open */
     if (im->kind == K_MEM) {             /* env.memory, of the threads */
         memset(x, 0, sizeof *x); x->kind = K_MEM;
         x->m = mnew(im->min, im->max);

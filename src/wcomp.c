@@ -35,6 +35,11 @@ static Try *trs; static int ntr, mtr;
 Ftab *wft;
 #endif
 
+#if ('A' & 255) != 0xC1                  /* where instructions begin */
+#include <stdio.h>
+#define MARKS
+static u8 *isop;
+#endif
 static void *grow(void *p, u32 n)
 { p = realloc(p, n); if (!p) rbad("out of memory"); return p; }
 static void e1(u32 v)
@@ -43,14 +48,26 @@ static void e1(u32 v)
     if (cn == cmaxn) {
         cmaxn = cmaxn ? cmaxn * 2 : 512;
         cb = (u16 *)grow(cb, cmaxn * sizeof(u16));
+#ifdef MARKS
+        isop = (u8 *)grow(isop, cmaxn);
+#endif
     }
+#ifdef MARKS
+    isop[cn] = 0;
+#endif
     cb[cn++] = (u16)v;
 }
 static void e2(u32 v) { e1(v >> 16); e1(v & 65535); }
 static void e1x(u32 v)
 { if (v > 65535) rbad("too many"); e1(v); }
 static void inst(int op)
-{ if (ON) { li = cn + 1; ld = 0; e1((u32)OPIN(op)); } }
+{
+    if (!ON) return;
+    li = cn + 1; ld = 0; e1((u32)OPIN(op));
+#ifdef MARKS
+    isop[cn - 1] = 1;
+#endif
+}
 static void dst(int d) { if (ON) { ld = cn + 1; e1((u32)d); } }
 #define NOLAST li = ld = 0               /* somebody may arrive here */
 static void push(u8 t)
@@ -684,6 +701,86 @@ static void addl(u8 t, u32 *at)
     }
     lt[nlt] = t; lo[nlt++] = *at; *at += CELLS(t);
 }
+/* functions that a snapshot has already translated (oorexx/snapshot.py),
+   words with the highest byte first: how many; for each, its number, in
+   order, and where; there: code, locals, stack, tries, bytes of marks; the
+   tries; the marks, from an instruction to the next one (0: 255 and no
+   instruction yet); and the code, with their numbers and not OPIN */
+static void *pmem(u32 n) { return n ? wmem(n) : 0; }
+static int before(Mod *m, u32 fi, Fn *f)
+{
+    u32 lo = 0, hi = m->npre, k, v, n, i, j, x[5]; u8 *p, *b; u16 *c;
+    Try *t; Cat *q;
+    while (lo < hi) {
+        k = (lo + hi) / 2; p = m->pre + 4 + k * 8; v = g32be(p);
+        if (v == fi) break;
+        if (v < fi) lo = k + 1; else hi = k;
+    }
+    if (lo >= hi) return 0;
+    p = m->pre + g32be(p + 4);
+    for (i = 0; i < 5; i++, p += 4) x[i] = g32be(p);
+    f->ncode = x[0]; f->nloc = (int)x[1]; f->maxst = (int)x[2];
+    f->ntr = (int)x[3]; n = x[4];
+    f->tr = t = (Try *)pmem(x[3] * sizeof(Try));
+    for (i = 0; i < x[3]; i++, t++) {
+        t->from = g32be(p); t->to = g32be(p + 4); t->hc = (int)g32be(p + 8);
+        t->n = (int)g32be(p + 12); p += 16;
+        t->c = q = (Cat *)pmem((u32)t->n * sizeof(Cat));
+        for (j = 0; j < (u32)t->n; j++, q++, p += 12) {
+            q->kind = (u8)g32be(p); q->tag = g32be(p + 4);
+            q->at = g32be(p + 8);
+        }
+    }
+    b = p; p += (n + 3) & ~3u; f->code = c = (u16 *)p;
+#ifdef MARKS
+    f->code = c = (u16 *)wmem(x[0] * sizeof(u16));
+    for (i = 0; i < x[0]; i++) c[i] = (u16)(p[i * 2] << 8 | p[i * 2 + 1]);
+#endif
+    for (c--; n; n--) {
+        i = *b++; if (!i) { c += 255; continue; }
+        c += i; *c = (u16)OPIN(*c);
+    }
+    return 1;
+}
+#ifdef MARKS
+static void w32(FILE *o, u32 v)
+{ putc((int)(v >> 24), o); putc((int)(v >> 16 & 255), o);
+  putc((int)(v >> 8 & 255), o); putc((int)(v & 255), o); }
+/* WASMCODE: a file where each one that is translated is added */
+static void after(u32 fi, Fn *f)
+{
+    char *s = getenv("WASMCODE"); FILE *o; u32 i, n, last; int k, j;
+    if (!s || !(o = fopen(s, "ab"))) return;
+    for (n = 0, last = 0, i = 1; i <= f->ncode; i++)
+        if (isop[i - 1]) { n += (i - last - 1) / 255 + 1; last = i; }
+    w32(o, fi); w32(o, f->ncode); w32(o, (u32)f->nloc);
+    w32(o, (u32)f->maxst); w32(o, (u32)f->ntr); w32(o, n);
+    for (k = 0; k < f->ntr; k++) {
+        w32(o, f->tr[k].from); w32(o, f->tr[k].to); w32(o, (u32)f->tr[k].hc);
+        w32(o, (u32)f->tr[k].n);
+        for (j = 0; j < f->tr[k].n; j++) {
+            w32(o, f->tr[k].c[j].kind); w32(o, f->tr[k].c[j].tag);
+            w32(o, f->tr[k].c[j].at);
+        }
+    }
+    for (last = 0, i = 1; i <= f->ncode; i++) if (isop[i - 1]) {
+        for (; i - last > 255; last += 255) putc(0, o);
+        putc((int)(i - last), o); last = i;
+    }
+    for (; n & 3; n++) putc(0, o);
+    for (i = 0; i < f->ncode; i++) {
+        n = isop[i] ? OPOF(f->code[i]) : f->code[i];
+        putc((int)(n >> 8 & 255), o); putc((int)(n & 255), o);
+    }
+    if (f->ncode & 1) { putc(0, o); putc(0, o); }
+    fclose(o);
+}
+#endif
+static void sizes(Fn *f)
+{
+    f->fsb = (f->nloc + f->maxst) * 4; f->zo = f->ty->pc * 4;
+    f->zb = (f->nloc - f->ty->pc) * 4 - 1;
+}
 int wcomp(Mod *m, u32 fi, Fn *f)
 {
     u32 i, n, k, at = 0, tot; u8 t; jmp_buf old;
@@ -692,6 +789,9 @@ int wcomp(Mod *m, u32 fi, Fn *f)
 #endif
     memcpy(&old, &rjb, sizeof old);
     if (setjmp(rjb)) { memcpy(&rjb, &old, sizeof old); return 0; }
+    if (f && m->npre && before(m, fi, f)) {
+        sizes(f); memcpy(&rjb, &old, sizeof old); return 1;
+    }
     cm = m; cft = m->ty + m->fty[fi + m->fim];
     rp = m->bod[fi]; re = m->ben[fi];
     nct = nvt = ch = chmax = ntr = 0; cn = 0; nlt = 0; live = 1; gen = f != 0;
@@ -712,8 +812,10 @@ int wcomp(Mod *m, u32 fi, Fn *f)
         f->ntr = ntr; f->tr = (Try *)wmem((u32)ntr * sizeof(Try));
         if (ntr) memcpy(f->tr, trs, (u32)ntr * sizeof(Try));
         f->ncode = cn; f->nloc = (int)at; f->maxst = chmax;
-        f->fsb = (f->nloc + chmax) * 4; f->zo = cft->pc * 4;
-        f->zb = (f->nloc - cft->pc) * 4 - 1;
+        sizes(f);
+#ifdef MARKS
+        after(fi, f);
+#endif
     }
     memcpy(&rjb, &old, sizeof old);
     return 1;

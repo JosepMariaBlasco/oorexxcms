@@ -214,6 +214,13 @@ WASM TRIM REXX.IMG 1387260                         (the length of rexx.img: it v
 WASM REXX HOLA.REX
 ```
 
+**Starting.** `oorexx/snapshot.sh WORKDIR OUT.wasm` makes from both one `rexx.wasm` that begins where
+ooRexx has already read its image and put right the addresses in it, and which has 1,700 functions already
+translated: `rexx.img` is not needed, and to start takes a tenth (`results/2026-12-23-start.txt`).
+It is for WASM/CMS alone: the memory is in a section of ours. Always make it again after a change in
+`src/wcomp.c` or `src/wops.h`: it has our internal code inside. What is asked for before `cmsSnapshot`
+(`wasmcms.cpp`) is always the same: nothing of the clock, the arguments or the files can be there.
+
 REXXCPS, 10 x 30, on Hercules: about 21,000 clauses per second (5,000 in the first version).
 bREXX, native, about 61,000 by CPU time; it says half, because its clock runs at twice the
 speed: `results/2026-12-22-speed.txt`.

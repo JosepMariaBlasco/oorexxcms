@@ -374,7 +374,17 @@ Mod *wload(u8 *p, u32 n, int check)
         id = r8(); k = ru();
         if (k > (u32)(end - rp)) rbad("unexpected end");
         re = rp + k;
-        if (!id) { rstr(); rp = re; re = end; continue; }
+        if (!id) {
+            Str x; x = rstr();
+            if (sameas(x.s, x.n, "wasmcms.image")) {
+                m->img = rp; m->nimg = (u32)(re - rp);
+            }
+            if (sameas(x.s, x.n, "wasmcms.code") && re - rp > 8) {
+                m->pre = rp + 1 + *rp;   /* to be aligned */
+                m->npre = g32be(m->pre);
+            }
+            rp = re; re = end; continue;
+        }
         if (id > 13) rbad("malformed section id");
         ord = order[id];
         if (ord <= last) rbad("unexpected content after last section");

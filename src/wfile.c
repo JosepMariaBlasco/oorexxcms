@@ -752,5 +752,11 @@ u8 *wfmod(char *name, u32 *len)
     if (d->big) { mb = p; mcap = d->cap; }
     free(d); return p;
 }
+/* what is after N bytes of it is not needed any more */
+void wfmcut(u32 n)
+{
+    n = (n + 4095) & ~4095u;
+    if (mb && n < mcap) { wsput(mb + n, mcap - n); mcap = n; }
+}
 void wfmend(void) { if (mb) wsput(mb, mcap); mb = 0; }
 #endif
