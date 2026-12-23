@@ -50,7 +50,8 @@ A name can be given in two ways, which cannot be confused: a fileid has a blank,
 - **As in the REXX of CMS**: `LINEIN('Prueba DATA A')`. The name and the type exactly as they
   are written, small letters and `$ # @` too; the mode, in any case. Without a mode, or with
   `*`, the first disk that has it, and a new file is not made (`LINEOUT` gives 1). `STREAM(…,
-  'C', 'QUERY EXISTS')` gives `Prueba DATA A1`. More than eight letters: there is no such file.
+  'C', 'QUERY EXISTS')` gives `Prueba DATA A1`. With a name that cannot be (one word, more than
+  eight letters, a dot in a word), `LINEOUT` gives the null string.
 - **As a path**: a program sees one directory, `/`, with the disks inside: `/b/hola.rex` is
   `HOLA REX B`; `hola.rex`, the first in the search order, and a new one goes to A. Eight and
   eight letters, digits and `+ - _ :`, with a dot between them, and always capitals.

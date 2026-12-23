@@ -103,6 +103,19 @@ int orxWasmFileId(const char *name, char *buffer)
     if (buffer != NULL) { memcpy(buffer, id, n); buffer[n] = 0; }
     return 1;
 }
+/* 1 if NAME, which is not a path with directories, cannot be a file: LINEOUT gives "" */
+int orxWasmBadName(const char *name)
+{
+    static const char ok[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-_:";
+    if (strchr(name, '/') != NULL || orxWasmFileId(name, NULL)) return 0;
+    if (strcasecmp(name, "STDOUT") == 0 || strcasecmp(name, "STDOUT:") == 0 || *name == 0 ||
+        strcasecmp(name, "STDERR") == 0 || strcasecmp(name, "STDERR:") == 0 ||
+        strcasecmp(name, "STDIN") == 0 || strcasecmp(name, "STDIN:") == 0) return 0;
+    size_t n = strspn(name, ok), t;
+    if (n == 0 || n > 8 || name[n] != '.') return 1;
+    t = strspn(name + n + 1, ok);
+    return t == 0 || t > 8 || name[n + 1 + t] != 0;
+}
 /* what STREAM ... QUERY EXISTS says of a fileid: Prueba DATA A1, or nothing */
 const char *orxWasmStoredFileId(const char *name)
 {

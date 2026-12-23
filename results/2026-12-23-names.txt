@@ -10,8 +10,8 @@ EXECIO of VM/370 makes capitals):
   LINEOUT "zqnuevo data a" 0
   LINEOUT "Zqotro DATA" 1, and no file is made
 The same as on VM/ESA (2026-12-23-native.txt), but for one thing: there, after STREAM CLOSE,
-STATE zqnuevo data A still gave 28; here, 0. Why is not known: tests/oorexx/nativo2.exec asks,
-to be run on a real VM. In all, 152 of 159 answers are the same; the others are not names.
+STATE zqnuevo data A still gave 28; here, 0. With the mode in capitals it is 0 there too
+(below), so it may be the small "a": not looked into. In all, 152 of 159 answers are the same; the others are not names.
 
 tests/oorexx/nombres.rex: the same on CMS, on Linux and on s390x (the listing, in the order
 of each code). The 9 files of Y with a $ in the name are listed now, and can be opened: 710.
@@ -30,3 +30,34 @@ SysFileDelete of an open one gave 0. Now LINEOUT gives 1, and SysFileDelete, 30.
 
 Official tests as before (x86-64 with sanitizers, s390x): 27,289 of 27,289; 799 of 808. Not
 repeated on CMS. REXXCPS on VM/370: 23,532.
+
+tests/oorexx/nativo2.exec, run by Josep Maria Blasco on the same VM/ESA, the same day. Ours, on
+VM/370, gives the same, line by line, but for the version. For that LINEOUT gives the null
+string for a name that no file can have (it was 1). CHAROUT was not asked, and gives what it did.
+
+version: REXX370 4.02 01 Dec 1998
+--- 1. a new file, written and closed: when does CMS see it?
+LINEOUT 0
+   STATE Zqnew DATA A after LINEOUT: rc 28
+STREAM CLOSE <READY:>
+   STATE Zqnew DATA A after STREAM CLOSE: rc 0
+LINEOUT with no line 0
+   STATE Zqnew DATA A after LINEOUT with no line: rc 0
+FINIS rc 6
+   STATE Zqnew DATA A after FINIS: rc 0
+ERASE rc 0
+   STATE Zqnew DATA A after ERASE: rc 28
+--- 2. names: LINEOUT, QUERY EXISTS, and what LISTFILE shows
+"Zqmode DATA A5" LINEOUT 0 exists <Zqmode DATA A5>  (Zqmode DATA A5)
+"Zqspace   DATA   A" LINEOUT 0 exists <Zqspace DATA A1>  (Zqspace DATA A1)
+"Zqlongname DATA A" LINEOUT  exists <>
+"Zqtype LONGERTYPE A" LINEOUT  exists <>
+"Zqone" LINEOUT  exists <>
+"Zqfour DATA A X" LINEOUT  exists <>
+"Zq.dot DATA A" LINEOUT  exists <>
+"Zq$#@ DATA A" LINEOUT 0 exists <Zq$#@ DATA A1>  (Zq$#@ DATA A1)
+"Zqro DATA S" LINEOUT 1 exists <>
+--- 3. LINEOUT to a file that exists, with no filemode
+LINEOUT 0
+lines <one> <two>
+files left: 0

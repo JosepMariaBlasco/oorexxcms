@@ -96,3 +96,32 @@
  
    -- all roots have a trailing separator, except \\server\share
    rootSeparator = .true -- assume our root has a trailing separator
+--- a/interpreter/expression/BuiltinFunctions.cpp
++++ b/interpreter/expression/BuiltinFunctions.cpp
+@@ -2308,6 +2308,11 @@
+ }
+ 
+ 
++#if defined(ORX_WASM)
++// WASM/CMS (wasmcms.cpp); rexximage is linked without it
++extern "C" int orxWasmBadName(const char *name) __attribute__((weak));
++#endif
++
+ BUILTIN(LINEOUT)
+ {
+     const size_t LINEOUT_Min = 0;
+@@ -2350,6 +2355,14 @@
+         // resolve the stream name and send the message based on the arguments
+         RexxObject *stream = context->resolveStream(name, false, fullName, &added);
+         ProtectedObject result;
++#if defined(ORX_WASM)
++        // CMS: for a name that no file can have, the null string, and not 1
++        if (string != OREF_NULL && name != OREF_NULL && orxWasmBadName != NULL && orxWasmBadName(name->getStringData()))
++        {
++            stream->sendMessage(GlobalNames::LINEOUT, string, result);
++            return GlobalNames::NULLSTRING;
++        }
++#endif
+         RexxObject *closeResult;
+         switch (argcount)
+         {

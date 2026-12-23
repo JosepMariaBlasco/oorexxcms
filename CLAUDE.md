@@ -34,8 +34,7 @@ matter to CMS. Expected: 27,289 good in `js`; in the others only the 9 failures 
 
 ## Next
 
-Commands that need OS storage; the answers of `tests/oorexx/nativo2.exec` on a real VM (when
-CMS sees a new file, odd names). Look for prior art
+Commands that need OS storage. Look for prior art
 (the lists of VM/370 and Hercules) before announcing anything as the first.
 
 ## Git
