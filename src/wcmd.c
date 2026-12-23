@@ -259,6 +259,9 @@ void wcmend(void)                        /* the last thing that is done */
 #if CMS
     unfenc(); wfmend();
 #endif
+#if HI
+    whend();
+#endif
 }
 static int tonly;
 int wgetc(void)

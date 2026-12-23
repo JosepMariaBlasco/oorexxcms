@@ -109,7 +109,7 @@ VM/ESA (CMS level 15), `results/2026-12-23-native.txt`. The environments are:
   a file (`Prueba DATA A1`); and `stack_low`: 1 if less than a quarter
   of the thread's frames or cells is left.
 
-In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
+In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more, but in a later CMS (below).
 
 ## A later CMS (VM/ESA)
 
@@ -119,6 +119,14 @@ to a disk A: `WASMKIT BIN` (binary, F 80) and `CMS15 EXEC` (text), which takes t
 makes `WASM MODULE` there, tries it and writes `CMS15 RESULTS`. `kit/deck.py` makes one TEXT with the
 C library inside, and `kit/mkkit.py`, the kit. `wnewcm` (`src/wfile.c`) tells which CMS it is: in a
 later one nothing is read from its tables.
+
+**The memory of the program over the 16 MB**, since 23 December 2026, if the machine has more
+than that: all that there is up there, up to 64 MB, but the last one (with 32 MB, 12 or so; before, 7). Only
+the linear memory: the module, what it reads and its tables stay below, and all runs in 24 bits but `WFAST`
+and a few functions (`whmv`, `whl`, `whs`), which go to 31 and come back. So CMS is always called in 24
+bits. It is asked for with `GETMAIN`, `LOC=ANY` (`whget`, in `src/wfile.c`), and cleared as it is touched.
+If there is none, as before. **Not tried yet on a real one**: `results/2026-12-23-31bits.txt`.
+`tests/esa/` is what it was tested with: a small S/390 with the calls to CMS that WASM makes.
 
 ## Design
 

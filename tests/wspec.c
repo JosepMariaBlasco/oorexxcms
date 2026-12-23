@@ -1,5 +1,6 @@
 /* WASM/CMS: runs the scripts that spec2txt.py makes from the official
-   tests. Usage: wspec script [directory/] */
+   tests. Usage: wspec script [directory/]
+   On CMS: wspec name type mode [HI]: HI, with the memories over the 16 MB */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -170,6 +171,9 @@ int main(int argc, char **argv)
     Ext x; static cell a[4000], r[4000]; cell *c;
     static char fn[300];
     if (argc < 2) return 16;
+#if HI
+    whi = argc > 4 || getenv("WHI");     /* name type mode HI */
+#endif
     strcpy(fn, argv[1]);
     if (argc > 3) sprintf(fn, "%s %s %s", argv[1], argv[2], argv[3]);
     else if (argc > 2) dir = argv[2];    /* CMS: name type mode */

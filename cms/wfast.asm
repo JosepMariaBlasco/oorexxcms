@@ -155,10 +155,10 @@
          NEXT  10
          MEND
 WFAST    CSECT
-         ENTRY WFTAB
+         ENTRY WFTAB,WHMV
          USING WFAST,15
          STM   14,12,12(13)
-         LR    12,15
+         LA    12,0(,15)
          DROP  15
          LA    11,4095(,12)
          LA    11,1(,11)
@@ -172,16 +172,46 @@ WFAST    CSECT
          L     6,XMB
          L     8,XMS8
          LA    10,3
-         NEXT  0
+         L     2,XHI               is the memory over the 16 MB?
+         LTR   2,2
+         BZ    LOW
+         LA    1,LOW               then, all this in 31 bits:
+         OR    1,2
+         DC    X'0B01'             BSM 0,1, which a 370 has not
+LOW      NEXT  0
          DROP  13
          USING WFTAB,15
 WFTAB    L     15,=A(TAB-8)        what WCOMP and WEXEC need
          BR    14
          DROP  15
+* WHMV(D,S,N,L): MVCL in 31 bits. L: the length of S, and the filling
+         USING WHMV,15
+WHMV     STM   14,12,12(13)
+         LA    15,0(,15)
+         L     2,0(,1)
+         L     3,8(,1)
+         L     4,4(,1)
+         L     5,12(,1)
+         LA    1,WHM31
+         O     1,WHMB
+         DC    X'0B01'
+WHM31    MVCL  2,4
+         LA    1,WHM24             in 31 bits: bit 0 is 0
+         DC    X'0B01'
+WHM24    LM    14,12,12(13)
+         BR    14
+WHMB     DC    0F'0',X'80000000'
+         DROP  15
          USING X,13
          LTORG
 SLOW     ST    9,XPC
          ST    7,XFP
+         L     2,XHI
+         LTR   2,2
+         BZ    BACK
+         LA    1,BACK              to 24 bits
+         DC    X'0B01'
+BACK     DS    0H
          L     13,XSAVE
          LM    14,12,12(13)
          SR    15,15
@@ -738,4 +768,5 @@ XTBN     DS    F
 XFST     DS    A
 XQUANT   DS    F
 XSAVE    DS    A
+XHI      DS    F                   0, or X'80000000'
          END   WFAST

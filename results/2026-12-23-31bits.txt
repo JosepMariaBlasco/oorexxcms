@@ -1,0 +1,20 @@
+The linear memory over the 16 MB, in 31 bits, 23 December 2026. An idea of the user.
+
+Tested with tests/esa/esa.c, not yet on a real VM/ESA: a S/390 in problem state, with AMODE 24 and 31 and
+the services of a later CMS that WASM calls (files, terminal, stack, DMSFREE, GETMAIN by SVC 120). It runs
+the TEXT which GCC 3.2.3 made on VM/370, and stops at an address which is not ours, at SVC 202, SVC 203
+or DIAGNOSE in 31 bits, and says what was not given back. It is not CMS: where the nucleus is, and what
+SVC 120 gives, are as the manuals say (z/OS MVS Diagnosis: Reference; z/VM CMS Macros and Functions).
+
+  Official tests, memories over the 16 MB       27,289 of 27,289, and 799 of 808, as always
+  the same, below                               the same
+  17 programs of tests/oorexx, 32 MB            the same output as before the change (REXXCPS, its time apart)
+  Strings of 100 characters, in an array        16 MB: 15,250   32 MB: 38,250   64 MB: 177,000
+  (that array doubles when it grows)
+  REXXCPS, 32 MB, the clock counts instructions 17,805; before the change, 17,205. No slower
+
+On Linux, x86-64 (with sanitizers) and s390x, with -DWHTEST and WHI=1, and without: the same tests, the same.
+On VM/370 (no 31 bits there): the kit, the same; hola.rex T=0.11/0.14; REXXCPS 21,365 and 22,668.
+
+What may be different on a real one: how much there is over the 16 MB (the nucleus of CMS takes a part),
+and the key of that storage.

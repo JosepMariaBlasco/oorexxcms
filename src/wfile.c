@@ -442,6 +442,33 @@ void wsput(u8 *p, u32 n)
     __asm__ __volatile__(" SVC 203\n DC H'-517'"
         : "+r"(rf), "+r"(r0), "+r"(r1) : : "14", "memory");
 }
+/* over the 16 MB: GETMAIN and FREEMAIN with LOC=ANY, which a program of
+   24 bits can use too. A machine with more than that, DIAGNOSE 60, is not
+   a 370, and has BSM. If there is none: 0 */
+static u32 gmain(u32 n, u32 p, u32 how)
+{
+    register u32 r0 __asm__("0"); register u32 r1 __asm__("1");
+    register u32 rf __asm__("15");
+    r0 = n; r1 = p; rf = how;
+    __asm__ __volatile__(" SVC 120"
+        : "+r"(rf), "+r"(r0), "+r"(r1) : : "14", "memory");
+    return rf ? 0 : r1;
+}
+u8 *whget(u32 n)
+{
+    static u32 size; u32 p;
+    register u32 r2 __asm__("2");
+    if (!wnewcm()) return 0;
+    if (!size) {
+        r2 = 0; __asm__ __volatile__(" DC X'83220060'" : "+r"(r2));
+        size = r2;
+    }
+    if (size < 0x1000000u + n) return 0;
+    p = gmain(n, 0, 0x30);
+    if (p && p < 0x1000000u) { gmain(n, p, 0x31); p = 0; }
+    return (u8 *)p;
+}
+void whput(u8 *p, u32 n) { gmain(n, (u32)p, 0x31); }
 #endif
 static void bfree(Node *d)
 {

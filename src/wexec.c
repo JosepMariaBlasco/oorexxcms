@@ -12,23 +12,76 @@ static u32 sl32(u8 *m, u32 a)
 static void ss32(u8 *m, u32 a, u32 v)
 { m[a ^ 3] = (u8)v; m[(a + 1) ^ 3] = (u8)(v >> 8);
   m[(a + 2) ^ 3] = (u8)(v >> 16); m[(a + 3) ^ 3] = (u8)(v >> 24); }
-#define G32(a) ((a) & 3 ? sl32(mb, a) : *(u32 *)(mb + (a)))
-#define P32(a, v) if ((a) & 3) ss32(mb, a, v); \
+#define LG32(a) ((a) & 3 ? sl32(mb, a) : *(u32 *)(mb + (a)))
+#define LP32(a, v) if ((a) & 3) ss32(mb, a, v); \
     else *(u32 *)(mb + (a)) = (v)
-#define G16(a) ((a) & 1 ? (u32)(mb[(a) ^ 3] | mb[((a) + 1) ^ 3] << 8) \
+#define LG16(a) ((a) & 1 ? (u32)(mb[(a) ^ 3] | mb[((a) + 1) ^ 3] << 8) \
     : (u32)*(u16 *)(mb + ((a) ^ 2)))
-#define P16(a, v) if ((a) & 1) { mb[(a) ^ 3] = (u8)(v); \
+#define LP16(a, v) if ((a) & 1) { mb[(a) ^ 3] = (u8)(v); \
     mb[((a) + 1) ^ 3] = (u8)((v) >> 8); } \
     else *(u16 *)(mb + ((a) ^ 2)) = (u16)(v)
 #else
 #define U2(p) (((u32)(p)[0] << 16) | (p)[1])
-#define G32(a) (*(u32 *)(mb + (a)))
-#define P32(a, v) *(u32 *)(mb + (a)) = (v)
-#define G16(a) ((u32)*(u16 *)(mb + (a)))
-#define P16(a, v) *(u16 *)(mb + (a)) = (u16)(v)
+#define LG32(a) (*(u32 *)(mb + (a)))
+#define LP32(a, v) *(u32 *)(mb + (a)) = (v)
+#define LG16(a) ((u32)*(u16 *)(mb + (a)))
+#define LP16(a, v) *(u16 *)(mb + (a)) = (u16)(v)
 #endif
-#define G8(a) ((u32)mb[(a) ^ BX])
-#define P8(a, v) mb[(a) ^ BX] = (u8)(v)
+#define LG8(a) ((u32)mb[(a) ^ BX])
+#define LP8(a, v) mb[(a) ^ BX] = (u8)(v)
+#if HI
+/* a word up there. In a word of the memory byte A is always the same
+   one, 0 the lowest, in both kinds of machine */
+#ifdef WFAST
+static u32 whl(u8 *p)
+{
+    register u32 v, k = 0x80000000u;
+    __asm__ __volatile__(" BALR 1,0\n LA 1,8(,1)\n OR 1,%2\n DC X'0B01'\n"
+        " L %0,0(,%1)\n LA 1,10(,1)\n DC X'0B01'"
+        : "=r"(v) : "a"(p), "r"(k) : "1");
+    return v;
+}
+static void whs(u8 *p, u32 v)
+{
+    register u32 k = 0x80000000u;
+    __asm__ __volatile__(" BALR 1,0\n LA 1,8(,1)\n OR 1,%2\n DC X'0B01'\n"
+        " ST %0,0(,%1)\n LA 1,10(,1)\n DC X'0B01'"
+        : : "r"(v), "a"(p), "r"(k) : "1", "memory");
+}
+#else
+#define whl(p) (*(u32 *)(p))
+#define whs(p, v) *(u32 *)(p) = (v)
+#endif
+static u32 hg(u8 *m, u32 a, int n)       /* N bits */
+{
+    int s = (int)(a & 3) * 8; u32 v;
+    m += a & ~3u; v = whl(m) >> s;
+    if (s + n > 32) v |= whl(m + 4) << (32 - s);
+    return n < 32 ? v & ((1u << n) - 1) : v;
+}
+static void hp(u8 *m, u32 a, u32 v, int n)
+{
+    int s = (int)(a & 3) * 8; u32 k = n < 32 ? (1u << n) - 1 : 0xFFFFFFFFu;
+    m += a & ~3u; v &= k;
+    if (!s && n == 32) { whs(m, v); return; }
+    whs(m, (whl(m) & ~(k << s)) | v << s);
+    if (s + n <= 32) return;
+    m += 4; s = 32 - s; whs(m, (whl(m) & ~(k >> s)) | v >> s);
+}
+#define G32(a) (whi ? hg(mb, a, 32) : LG32(a))
+#define G16(a) (whi ? hg(mb, a, 16) : LG16(a))
+#define G8(a) (whi ? hg(mb, a, 8) : LG8(a))
+#define P32(a, v) if (whi) hp(mb, a, v, 32); else LP32(a, v)
+#define P16(a, v) if (whi) hp(mb, a, v, 16); else LP16(a, v)
+#define P8(a, v) if (whi) hp(mb, a, v, 8); else LP8(a, v)
+#else
+#define G32 LG32
+#define G16 LG16
+#define G8 LG8
+#define P32 LP32
+#define P16 LP16
+#define P8 LP8
+#endif
 #define X8(v) ((u32)(int)((v) ^ 0x80u) - 0x80u)
 #define X16(v) ((u32)(int)((v) ^ 0x8000u) - 0x8000u)
 #define TRAP(s) { t->msg = s; goto trap; }
@@ -79,7 +132,7 @@ loop:
         s.in = in; s.fn = in->fn; s.gl = gl; s.ty = in->m->ty;
         if (in->m->ntb) { s.tbe = in->tb[0]->e; s.tbn = in->tb[0]->n; }
         else s.tbn = 0;
-        s.fst = fstore - 1; s.quant = t->quant;
+        s.fst = fstore - 1; s.quant = t->quant; s.hi = whi << 31;
         wfast(&s);
         pc = s.pc; fp = s.fp; fr = s.fr; f = fr->f; t->quant = s.quant;
         t->nf = (int)(fr - t->fr) + 1;

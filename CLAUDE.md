@@ -14,6 +14,8 @@ works on it; there is no chain of its own.
 - Text in a module is ASCII and ours may be EBCDIC: compare with `sameas`, convert with
   `toloc` and `toasc`. Linear memory only through `mget`, `mput`, `mfill`, `mcopy`, or the
   macros of `wexec.c`: bytes are not where they seem (`BX`).
+- The linear memory may be over the 16 MB (`whi`): never a pointer to it outside `wmem.c`, `wexec.c`
+  and `WFAST`, and never call CMS or the C library in 31 bits. `BSM` only if `whi`: a 370 has not it.
 - Running out of storage in CMS does not return an error: it kills the program.
 - WebAssembly calls never use the C stack.
 - `cms/wfast.asm` has the frequent instructions again, in assembler, with the distances of the
@@ -29,7 +31,8 @@ works on it; there is no chain of its own.
 
 `tests/prepare.sh`, then `tests/runspec.sh` on x86-64 (with `-fsanitize=address,undefined
 -fno-sanitize=alignment`) and on s390x with qemu; and `cms/build.sh` if the change can
-matter to CMS. Expected: 27,289 good in `js`; in the others only the 9 failures that
+matter to CMS. With `-DWHTEST` and `WHI=1`, the
+paths of the memory over the 16 MB; and `tests/esa/`, what GCC 3.2.3 made of them. Expected: 27,289 good in `js`; in the others only the 9 failures that
 `results/2026-12-22-vm370.txt` explains.
 
 ## Next

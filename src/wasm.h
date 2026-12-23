@@ -47,7 +47,8 @@ struct Fn {
 /* SIZE is what the program sees; HAVE, what really exists: storage is
    asked for when it is touched, because in CMS there is no paging of
    what was never used that saves us from the 16 MB */
-typedef struct { u8 *d; u32 size, pages, max, have; int shared, fix; } Mem;
+typedef struct { u8 *d; u32 size, pages, max, have; int shared, fix;
+                 u32 cap; } Mem;         /* CAP: over the 16 MB, how much */
 typedef struct { u32 *e; u32 n, max; u8 ty; } Tab;
 typedef struct { u8 ty, mut; cell v[2]; } Glo;
 typedef struct { Type *ty; } Tag;
@@ -108,7 +109,7 @@ struct Thr {
 typedef struct {
     u16 *pc; cell *fp; u8 *mb; u32 ms8; Frame *fr, *frb, *frl; cell *lim;
     Inst *in; Fn **fn; Glo **gl; Type *ty; u32 *tbe, tbn; Fn **fst;
-    int quant; void *save;
+    int quant; void *save; u32 hi;
 } Fst;
 int wfast(Fst *x);
 /* in the code, an instruction is where WFAST has it: at V, with its
@@ -156,6 +157,25 @@ void mput(Mem *m, u32 a, u8 *s, u32 n);  /* host to memory */
 void mget(Mem *m, u32 a, u8 *d, u32 n);  /* memory to host */
 void mfill(Mem *m, u32 a, int c, u32 n);
 void mcopy(Mem *m, u32 d, Mem *q, u32 s, u32 n);
+/* the linear memory can be over the 16 MB of 24 bits, in a later CMS. Then
+   WHI is not 0, and only these see it, and WFAST: all the rest runs, and
+   calls CMS, in 24 bits. WHTEST: the same on Linux, to test it */
+extern u32 whi;
+#ifdef WFAST
+#define HI 1
+void whmv(u8 *d, u8 *s, u32 n, u32 l);   /* MVCL; L: of S, and filling */
+#endif
+#ifdef WHTEST
+#define HI 1
+void whmv(u8 *d, u8 *s, u32 n, u32 l);
+#endif
+#ifndef HI
+#define HI 0
+#define whmv(d, s, n, l)
+#endif
+u8 *whget(u32 n);                        /* wfile: storage up there */
+void whput(u8 *p, u32 n);
+void whend(void);
 #define INMEM(m, a, n) ((n) <= (m)->size && (a) <= (m)->size - (n))
 
 /* wcode: code pages */

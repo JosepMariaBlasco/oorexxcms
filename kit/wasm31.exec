@@ -1,0 +1,37 @@
+/* WASM31 EXEC: WASM MODULE again, from the new WASM TEXT A, and a    */
+/* look at how much storage ooRexx has. The old module stays, as      */
+/* WASMOLD MODULE. What it finds goes to WASM31 RESULTS A             */
+trace o; address command
+do f = 1 to 4
+  n = word('WASM.TEXT REXX.WASM HOLA.REX CABE.REX', f)
+  'STATE' translate(n, ' ', '.') 'A'
+  if rc <> 0 then do; say translate(n, ' ', '.') 'A is not here'; exit 28; end
+end
+'ERASE WASM31 RESULTS A'
+'STATE WASMOLD MODULE A'
+if rc <> 0 then 'RENAME WASM MODULE A WASMOLD MODULE A'
+'LOAD WASM (CLEAR ORIGIN 200000 NOAUTO NOLIBE'; l = rc
+if l = 0 then 'GENMOD WASM MODULE A'
+g = rc; call out 'LOAD: rc' l; if l <> 0 then exit 1
+call out 'GENMOD: rc' g; if g <> 0 then exit 1
+'EXECIO * CP (STRING QUERY VIRTUAL STORAGE'
+do while queued() > 0; parse pull s; call out s; end
+call run 'HOLA'
+call run 'REXX HOLA.REX'
+call run 'REXX CABE.REX'
+say; say 'All done: the results are in WASM31 RESULTS A'; exit 0
+
+run: parse arg what
+  call out '=== WASM' what
+  'STATE PIPE MODULE *'
+  if rc = 0 then do
+    'PIPE (STAGESEP 01) CMS WASM' what || d2c(1)'> ZQOUT DATA A1'
+    r = rc; 'EXECIO * DISKR ZQOUT DATA A 1 (FINIS STEM O.'
+    if rc = 0 then do i = 1 to o.0; call out o.i; end
+    'ERASE ZQOUT DATA A'
+  end
+  else do; address cms 'WASM' what; r = rc; end
+  call out '--- rc' r
+  return
+out: parse arg o_; say o_; if o_ = '' then o_ = ' '
+  'EXECIO 1 DISKW WASM31 RESULTS A (FINIS VAR O_'; return
