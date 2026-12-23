@@ -101,8 +101,9 @@ VM/ESA (CMS level 15), `results/2026-12-23-native.txt`. The environments are:
   `CHARS()` of it are always 1. `PULL` reads the stack, and then the terminal. (Other modules
   read the stack first, as the programs of CMS do: `terminal_only`, in `src/wcmd.c`.)
 - `WASM` is loaded at X'200000', so that a command does not fall on it: programs of up to
-  2 MB. Those which ask for much storage, or for that of OS (`GCC`, `HELLO MODULE`), end in an
-  abend that takes WASM with them. `WASM` cannot run inside `WASM` (nor from an EXEC).
+  2 MB. Under ooRexx there are 4.6 MB free, but WASM is in the middle and CMS does not know it.
+  Those which need more (`HELLO MODULE`, 10 MB), or more than 2 MB (`GCC`), end in an abend
+  that takes WASM with them: `results/2026-12-23-storage.txt`. `WASM` cannot run inside `WASM` (nor from an EXEC).
 - For other modules: the imports of `wasmcms` (`src/wcmd.c`): `command`, `output_length`,
   `output_copy`, `stack_put`, `stack_count`, `stack_get`, `terminal_only`; `file_id`, what CMS calls
   a file (`Prueba DATA A1`); and `stack_low`: 1 if less than a quarter
@@ -190,8 +191,9 @@ WASM HOLA
 
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
 host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, the queue, threads' stacks
-of 256 KB, and `CMS` in `PARSE SOURCE`); and five patches: `environments.patch`: those of CMS;
-`names.patch`: a name with a blank is a fileid, not a path;
+of 256 KB, and `CMS` in `PARSE SOURCE`); and six patches: `environments.patch`: those of CMS;
+`names.patch`: a name with a blank is a fileid, not a path; `close-image.patch`: `rexx.img`, which
+it left open, and so in storage;
 `directories.patch`: capitals, and to look for directories without the size of each file;
 `probe-again.patch`: ooRexx asks if the stack is low only when it is deeper than ever before,
 and a second recursion may take more in each level; and `small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. Then, with

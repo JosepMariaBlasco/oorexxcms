@@ -28,7 +28,8 @@
 #define O_WR 64
 typedef struct { int fmt; u32 lrecl, recs, mtime; } Finfo;
 typedef struct Node Node;                /* a file, in storage */
-struct Node { char id[19]; u8 bin, dirty, gone, all; int refs;
+struct Node { char id[19]; u8 bin, dirty, gone, all, big;
+              int refs;
               u8 *b; u32 len, cap, mtime; Node *next; };
 typedef struct { int kind, fl; Node *d; u32 pos; char disk;
                char *ls; u32 nls; } Fil;   /* a directory: its names */

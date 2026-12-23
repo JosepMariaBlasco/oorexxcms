@@ -1,0 +1,26 @@
+How much storage is left for a command, 23 December 2026. VM/370 CE V1R1.2, a machine of 15360K.
+KB in one piece, asked for with GETMAIN by a small program which WASM runs (it starts at 21148):
+
+  CMS, with no WASM                                          14,456
+  a small WebAssembly program                                13,552
+  one with 8 pages or more (it takes 7 MB at once)            6,864
+  ooRexx, before                                              3,272
+  ooRexx, now                                                 4,656
+
+What ooRexx took, KB: the linear memory, 7,168 (it touches 4,928 when it starts); rexx.wasm,
+1,363; rexx.img, 1,384; tables, code and the threads, about 1,130.
+
+rexx.img was in storage until the end: ooRexx reads it and never closes it (loadImage, in
+interpreter/memory/RexxMemory.cpp; SysFile has no destructor that does). close-image.patch. And
+then, for what is free to be in one piece, big buffers of files are asked of CMS (DMSFREE), not
+of malloc, which keeps them, and 256 KB are left over them for what is asked for later (CUSH,
+in src/wfile.c: with more or less, less is free). CMSmemoryAlloc refuses more than 1,000,000 bytes.
+
+Why commands failed. Both end in abend 80A, no storage:
+  HELLO MODULE   needs a machine of 10,624K: it seems to ask for some 10 MB (it has another C library)
+  GCC            4,608K, with the nucleus: about 4.4 MB from X'20000' on
+From a small program HELLO runs, and the memory of WASM is as it was. GCC, from the same one:
+operation exception inside WASM.
+
+What is free goes OVER the WASM module, at X'200000': CMS does not know that it is there. A
+command that uses more than 1.9 MB writes on it. Not solved.

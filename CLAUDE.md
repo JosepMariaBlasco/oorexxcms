@@ -34,7 +34,7 @@ matter to CMS. Expected: 27,289 good in `js`; in the others only the 9 failures 
 
 ## Next
 
-Commands that need OS storage. Look for prior art
+Big commands (`GCC`): WASM higher, `results/2026-12-23-storage.txt`. Look for prior art
 (the lists of VM/370 and Hercules) before announcing anything as the first.
 
 ## Git

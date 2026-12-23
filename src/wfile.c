@@ -361,14 +361,61 @@ int wpath(u8 *s, u32 n, char *id)
 }
 
 /* ---- contents ---- */
+/* a big buffer is taken from CMS, and goes back to it at once: what a
+   command can use is what is free below all of ours, in one piece. With
+   CUSH, what we ask for next will not be below the buffer */
+#define BIGB 0x20000u
+#define CUSH 0x40000u
+#if CMS
+/* DMSFREE and DMSFRET, of N bytes (CMSmemoryAlloc gives up to 1 MB) */
+static u8 *cmsget(u32 n)
+{
+    register int r0 __asm__("0"); register int r1 __asm__("1");
+    register int rf __asm__("15");
+    r0 = (int)(n >> 3); r1 = 0; rf = 0;
+    __asm__ __volatile__(" SVC 203\n DC H'-7684'"
+        : "+r"(rf), "+r"(r0), "+r"(r1) : : "14", "memory");
+    return rf ? 0 : (u8 *)r1;
+}
+static void cmsput(u8 *p, u32 n)
+{
+    register int r0 __asm__("0"); register int r1 __asm__("1");
+    register int rf __asm__("15");
+    r0 = (int)(n >> 3); r1 = (int)p; rf = 0;
+    __asm__ __volatile__(" SVC 203\n DC H'-517'"
+        : "+r"(rf), "+r"(r0), "+r"(r1) : : "14", "memory");
+}
+#endif
+static void bfree(Node *d)
+{
+#if CMS
+    if (d->big) { cmsput(d->b, d->cap); d->b = 0; return; }
+#endif
+    free(d->b); d->b = 0;
+}
+static u8 *balloc(Node *d, u32 c)
+{
+    u8 *p;
+#if CMS
+    if (c >= BIGB) {
+        char *q = (char *)malloc(CUSH);
+        p = cmsget(c);
+        if (q) free(q);
+        if (!p) return 0;
+        if (d->b) { memcpy(p, d->b, d->len); bfree(d); }
+        d->big = 1; return p;
+    }
+#endif
+    p = d->b ? (u8 *)realloc(d->b, c) : (u8 *)malloc(c);
+    return p;
+}
 static int room(Node *d, u32 n)
 {
     u8 *p; u32 c;
     if (n <= d->cap) return 1;
     c = d->cap + (d->cap >> 1); if (c < n) c = n;
     c = (c + 4095) & ~4095u;
-    p = d->b ? (u8 *)realloc(d->b, c) : (u8 *)malloc(c);
-    if (!p) return 0;
+    p = balloc(d, c); if (!p) return 0;
     d->b = p; d->cap = c; return 1;
 }
 /* CNT: only how long it is */
@@ -449,7 +496,7 @@ static int save(Node *d)
     serase(d->id);
     return sren(t, d->id);
 }
-static void drop(Node *d) { free(d->b); free(d); }
+static void drop(Node *d) { bfree(d); free(d); }
 static Node *isopen(char *id)
 {
     Node *d;
