@@ -11,7 +11,7 @@
 #endif
 #define TURN 2000                        /* loops */
 #define TCELLS 32768u
-#define TFRAMES 2000
+#define TFRAMES 3000
 #define NEVER 0xFFFFFFFFu
 Thr *wthrs; static u32 lasttid;
 W wnow(void)

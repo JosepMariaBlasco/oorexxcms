@@ -27,7 +27,7 @@ matter to CMS. Expected: 27,289 good in `js`; in the others only the 9 failures 
 
 ## Next
 
-`fd_readdir`; Error 11 instead of a trap (`orxWasmNativeStackLow`); commands that need OS storage. Look for prior art
+`fd_readdir`; commands that need OS storage. Look for prior art
 (the lists of VM/370 and Hercules) before announcing anything as the first.
 
 ## Git

@@ -64,7 +64,7 @@ int main(int argc, char **argv)
     m = wload(p, truel(p, n), 0);
     if (!m) { printf("WSM003E Not a valid module: %s\n", werr); return 32; }
     wonce = 1; wargc = argc - 1; wargv = argv + 1;
-    t = wthr(65536u, 4000);
+    t = wthr(65536u, 6000);
     in = winst(m, wasires, t, &rc);
     if (!in) { printf("WSM004E %s\n", werr); return 36; }
     for (i = 0; i < m->nex; i++)

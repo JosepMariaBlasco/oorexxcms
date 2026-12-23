@@ -1,0 +1,24 @@
+Error 11 when a recursion is too deep, 23 December 2026. ooRexx r14248.
+
+Before: "WSM006E Trap: call stack exhausted", and the program ended.
+Now ooRexx asks (orxWasmNativeStackLow -> wasmcms.stack_low) and raises Error 11.1.
+
+What a level takes (frames, cells, bytes of the stack in the memory):
+  internal call        3   32    80      function (internal)   6   47    80
+  method               8   64    64      routine               8   66    80
+  INTERPRET + CALL     6   55   144      sortWith + routine   18  171   304
+Main thread: 6,000 frames (4,000 before) and 65,536 cells; other threads, half. An
+internal call gets to 1,499 levels.
+
+VM/370, tests/oorexx/:
+  hondo.rex              Error 11.1 at depth 1499, and the program goes on
+  hueco.rex 1400 400     Error 11.1 in the second recursion: a trap without probe-again.patch
+  hilos.rex              Error 11.1 in three threads, one after another
+Linux: also the ten kinds of formas.rex (calls, methods, INTERPRET, long expressions...).
+On VM/370 of those, only "sort", with 4,000 frames.
+
+Free storage in CMS (15 MB) when a program ends, asked in blocks of 64 KB until it dies:
+between 1,088 and 1,280 KB. That is why there are no more levels.
+
+Official tests as before on x86-64 (sanitizers) and s390x: 27,289 of 27,289 in js; 799 of
+808 in the others. REXXCPS on VM/370: 24,435. Not repeated on CMS: the official tests.

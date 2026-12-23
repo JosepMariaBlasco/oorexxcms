@@ -1,0 +1,14 @@
+--- a/interpreter/concurrency/Activity.cpp
++++ b/interpreter/concurrency/Activity.cpp
+@@ -2884,6 +2884,11 @@
+     // (Emscripten's probe), so it is only done each time the
+     // activation stack gets wasmProbeStride frames deeper than the deepest
+     // depth already found safe: loops at a steady depth never probe.
++    // back up: a later recursion may take more of the stack in each level
++    if (wasmProbedDepth > stackFrameDepth + wasmProbeStride)
++    {
++        wasmProbedDepth = stackFrameDepth;
++    }
+     if (stackcheck == true && stackFrameDepth >= wasmProbedDepth + wasmProbeStride)
+     {
+         checkNativeStack();

@@ -40,8 +40,8 @@ Hola, Sam. ¿Qué tal? Esto es WebAssembly.
 Ready; T=0.11/0.12 18:33:34
 ```
 
-Not yet: listing directories (`fd_readdir`: `SysFileTree`), and Error 11 when a
-recursion is too deep (the program ends with a trap: about 300 internal calls work).
+A recursion that is too deep is Error 11, which a program can trap: about 1,500 internal
+calls, or 500 methods. Not yet: listing directories (`fd_readdir`: `SysFileTree`).
 
 ## Files
 
@@ -78,7 +78,8 @@ it, as in the REXX of CMS. `ADDRESS COMMAND`: a CMS command as it is. `ADDRESS C
   2 MB. Those which ask for much storage, or for that of OS (`GCC`, `HELLO MODULE`), end in an
   abend that takes WASM with them. `WASM` cannot run inside `WASM` (nor from an EXEC).
 - For other modules: the imports of `wasmcms` (`src/wcmd.c`): `command`, `output_length`,
-  `output_copy`, `stack_put`, `stack_count`, `stack_get`.
+  `output_copy`, `stack_put`, `stack_count`, `stack_get`; and `stack_low`: 1 if less than a quarter
+  of the thread's frames or cells is left.
 
 In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more.
 
@@ -161,8 +162,9 @@ WASM HOLA
 
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
 host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, the queue, threads' stacks
-of 256 KB, and `CMS` in `PARSE SOURCE`); and two patches: `address-cp.patch`, one line, and
-`small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. Then, with
+of 256 KB, and `CMS` in `PARSE SOURCE`); and three patches: `address-cp.patch`, one line;
+`probe-again.patch`: ooRexx asks if the stack is low only when it is deeper than ever before,
+and a second recursion may take more in each level; and `small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. Then, with
 `cms/send.py -b` and `READCARD`:
 
 ```

@@ -267,6 +267,14 @@ static int outget(Thr *t, Fn *f, cell *a)
     if (cout) free(cout);
     cout = 0; ncout = 0; return R_OK;
 }
+/* 1 if less than a quarter of the thread's frames or cells is left */
+static int stlow(Thr *t, Fn *f, cell *a)
+{
+    (void)f;
+    a[0] = t->nf > t->maxf - (t->maxf >> 2) ||
+           t->lim - t->sp < (t->lim - t->stk) >> 2;
+    return R_OK;
+}
 int wcmres(Imp *im, Ext *x)
 {
     Host h;
@@ -284,6 +292,8 @@ int wcmres(Imp *im, Ext *x)
         h = stcnt; if (im->ty->np || im->ty->rc != 1) return 0;
     } else if (sameas(im->nam.s, im->nam.n, "stack_get")) {
         h = stget; if (im->ty->np != 2 || im->ty->rc != 1) return 0;
+    } else if (sameas(im->nam.s, im->nam.n, "stack_low")) {
+        h = stlow; if (im->ty->np || im->ty->rc != 1) return 0;
     } else return 0;
     memset(x, 0, sizeof *x); x->kind = K_FUN;
     x->f = wfnew(im->ty, h, 0); return 1;

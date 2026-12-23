@@ -18,6 +18,8 @@ IMPORT("stack_count") int cmsStackCount(void);
 IMPORT("stack_put") int cmsStackPut(const char *line, size_t length, int lifo);
 IMPORT("stack_get") int cmsStackGet(char *buffer, int wait);      /* 512 bytes; -1: none */
 
+IMPORT("stack_low") int cmsStackLow(void);
+
 /* The session queue is the program stack of CMS, as in its REXX: PUSH, QUEUE, PULL, QUEUED()
    and .stdque. The linker gives us these calls (--wrap: build.sh); the queues with a name
    are still ooRexx's. A line of over 130 characters, or with one that EBCDIC does not have,
@@ -64,6 +66,8 @@ RexxReturnCode __wrap_RexxClearQueue(const char *name)
 /* 16 MB for everything: a new thread's stack, not 8 MB */
 size_t orxWasmThreadStackSize(size_t requested)
 { return requested > 262144 ? 262144 : requested; }
+/* calls are in frames of WASM's, not in the memory: Error 11 before there are none left */
+int orxWasmNativeStackLow(void) { return cmsStackLow(); }
 /* the first word of PARSE SOURCE */
 const char *orxWasmPlatformName() { return "CMS"; }
 
