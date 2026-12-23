@@ -30,7 +30,9 @@ typedef struct { int fmt; u32 lrecl, recs, mtime; } Finfo;
 typedef struct Node Node;                /* a file, in storage */
 struct Node { char id[19]; u8 bin, dirty, gone, all; int refs;
               u8 *b; u32 len, cap, mtime; Node *next; };
-typedef struct { int kind, fl; Node *d; u32 pos; char disk; } Fil;
+typedef struct { int kind, fl; Node *d; u32 pos; char disk;
+               char *ls; u32 nls; } Fil;   /* a directory: its names */
+#define LSZ 20                           /* a fileid, and its order */
 extern Fil fils[NFIL];                   /* 3 is "/" */
 int wpath(u8 *s, u32 n, char *id);
 int wfstat(char *id, u32 *len, u32 *mtime);
@@ -41,4 +43,5 @@ u32 wfread(int fd, Mem *m, u32 a, u32 n);
 int wfunln(char *id);
 int wfren(char *a, char *b);
 int wfsync(void);
+int wflist(int fd);
 int wup(int c);                          /* to upper case */

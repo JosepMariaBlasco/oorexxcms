@@ -218,12 +218,17 @@ static int path(Thr *t, u32 fd, u32 p, u32 n, char *id)
 }
 #define PATH(r, fd, p, n, id) \
     { r = path(t, fd, p, n, id); if (r == -1000) return R_TRAP; }
+static u32 inode(char *id)
+{
+    u32 h = 5381; int i;
+    for (i = 0; i < 17; i++) h = h * 33 + (u8)id[i];
+    return h ? h : 1;
+}
 static void pstat(Mem *m, u32 a, int kind, char *id, u32 len, u32 mt)
 {
-    u8 b[64]; W ns; u32 h = 5381; int i;
+    u8 b[64]; W ns; int i;
     memset(b, 0, 64); mput(m, a, b, 64);
-    for (i = 0; i < 17; i++) h = h * 33 + (u8)id[i];
-    p32(m, a, 1); p32(m, a + 8, h);
+    p32(m, a, 1); p32(m, a + 8, inode(id));
     b[0] = kind == P_DIR ? 3 : kind == P_FILE ? 4 : 2;
     mput(m, a + 16, b, 1);
     p32(m, a + 24, 1); p32(m, a + 32, len);
@@ -316,6 +321,38 @@ static int palink(Thr *t, Fn *f, cell *a)    /* there are no links */
     if (r == P_FILE && (r = wfstat(id, &x, &y)) != 0) RET((u32)r)
     RET(E_INVAL)
 }
+/* fd, buffer, its length, where it goes on (2), how much is used. The
+   last one may be cut: the program asks again */
+static int readdr(Thr *t, Fn *f, cell *a)
+{
+    Mem *m = mof(t); Fil *h = fof(a[0]); u32 i, n, k, at = 0; int e, j, c;
+    u8 b[42]; char *id;
+    (void)f;
+    if (!h) RET(E_BADF)
+    if (h->kind != P_DIR) RET(E_NOTDIR)
+    NEED(a[1], a[2]) NEED(a[5], 4)
+    if (!h->ls || (!a[3] && !a[4])) {
+        e = wflist((int)a[0]); if (e) RET((u32)e)
+    }
+    for (i = a[3] ? h->nls : a[4]; i < h->nls && at < a[2]; i++) {
+        id = h->ls + i * LSZ; memset(b, 0, 24); n = 24;
+        if (id[0] == ' ') { b[n++] = (u8)toasc((u8)id[16]) | 32; }
+        else for (j = 0; j < 16; j++) {
+            if (j == 8) b[n++] = 0x2E;
+            c = toasc((u8)id[j]); if (c == 32) continue;
+            b[n++] = (u8)(c > 64 && c < 91 ? c + 32 : c);
+        }
+        k = i + 1;
+        b[0] = (u8)k; b[1] = (u8)(k >> 8); b[2] = (u8)(k >> 16);
+        b[16] = (u8)(n - 24); b[20] = id[0] == ' ' ? 3 : 4;
+        k = inode(id);
+        for (j = 8; j < 12; j++, k >>= 8) b[j] = (u8)k;
+        if (n > a[2] - at) n = a[2] - at;
+        mput(m, a[1] + at, b, n); at += n;
+    }
+    p32(m, a[5], at);
+    RET(0)
+}
 static int notsup(Thr *t, Fn *f, cell *a)
 { (void)t; (void)f; RET(E_NOTSUP) }
 static int clockt(Thr *t, Fn *f, cell *a)
@@ -370,7 +407,7 @@ static struct { char *n; Host h; } tab[] = {
     { "fd_fdstat_set_flags", fdsetf }, { "fd_filestat_get", fdfst },
     { "path_filestat_get", pafst }, { "path_open", paopen },
     { "path_unlink_file", paunl }, { "path_rename", paren },
-    { "path_readlink", palink }, { "fd_readdir", notsup },
+    { "path_readlink", palink }, { "fd_readdir", readdr },
     { "path_create_directory", notsup }, { "path_symlink", notsup },
     { "path_remove_directory", notsup },
     { "path_filestat_set_times", notsup }, { "clock_time_get", clockt },

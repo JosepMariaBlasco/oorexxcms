@@ -1,0 +1,25 @@
+--- a/interpreter/platform/unix/SysFileSystem.cpp
++++ b/interpreter/platform/unix/SysFileSystem.cpp
+@@ -1372,6 +1372,7 @@
+     {
+         return hostFileNames()->isCaseSensitive(name);
+     }
++    return false;                        // CMS: HOLA REX is hola.rex
+ #endif
+ #if defined HAVE_PC_CASE_SENSITIVE || defined HAVE_FS_CASEFOLD_FL
+     AutoFree tmp = strdup(name);
+@@ -2196,6 +2197,14 @@
+     // requesting everything? we've got what we want
+     if (patternSpec == NULL)
+     {
++        // CMS: all that is asked is whether it is a directory, and the size
++        // of a text file is not known without reading it
++        if (entry->d_type == DT_DIR || entry->d_type == DT_REG)
++        {
++            memset(&findFileData, 0, sizeof(findFileData));
++            findFileData.st_mode = entry->d_type == DT_DIR ? S_IFDIR : S_IFREG;
++            return;
++        }
+         // we need to perform the stat64() using the fully resolved name.
+         // if there is an allocation error here, we have limited ability to raise
+         // an error here so we will just fail silently and return incorrect information.

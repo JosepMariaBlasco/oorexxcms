@@ -13,6 +13,7 @@
 #include <cmssys.h>
 #else
 #define CMS 0
+#include <dirent.h>
 #endif
 #define RECMAX 65535
 #define NBIN 24
@@ -85,6 +86,33 @@ static int sdisk(int c)
     memcpy(w, "*       *       A1", 19); w[16] = (char)c; w[17] = ' ';
     return CMSfileState(w, &p) != 36;
 }
+/* every disk (FILE = 0) and every file, from the directories which CMS
+   has in storage: the active disk tables, and blocks of entries of 40
+   with the next block after them. The first one has before it the length
+   of an entry and its own; the others are of 800 */
+#define AT(p, n) (*(u32 *)((p) + (n)) & 0xFFFFFF)
+static int sdir(int disk, int (*see)(char *id, int file, int sys))
+{
+    u8 *d, *b, *q; char id[20]; int sys, e = 0; u32 n, k;
+    for (d = (u8 *)AT((u8 *)0, 0x644); d && !e; d = (u8 *)AT(d, 8)) {
+        if (!(d[0x46] & 0x60) || d[0x47] & 5) continue;  /* of OS, DOS */
+        if (disk != '*' && d[0x44] != disk) continue;
+        sys = d[0x44] == 'S' || d[0x45] == 'S';
+        memset(id, ' ', 18); id[18] = 0; id[16] = (char)d[0x44];
+        if ((e = see(id, 0, sys)) != 0) break;
+        n = AT(d, 0x20);                 /* how many files */
+        b = (u8 *)AT(d, 0x10); if (!b || !n) continue;
+        k = AT(b, 4); if (AT(b, 0) != 40 || !k || k % 40) return E_IO;
+        for (b += 8; b && n && !e; b = (u8 *)AT(b, k), k = 800)
+            for (q = b; q < b + k && n && !e; q += 40) {
+                if (!q[0]) continue;     /* erased */
+                n--; if (q[0x19] == '0' && d[0x46] & 0x40) continue;
+                memcpy(id, q, 16); id[17] = (char)q[0x19];
+                e = see(id, 1, sys);
+            }
+    }
+    return e;
+}
 static int serase(char *id)
 { int rc = CMSfileErase(id); return !rc ? 0 : rc == 28 ? E_NOENT : E_ROFS; }
 static int sren(char *a, char *b)
@@ -146,6 +174,22 @@ static int sstat(char *id, Finfo *f)
     f->recs = (u32)n; f->mtime = 0; return 0;
 }
 static int sdisk(int c) { return c == 'A'; }
+static int sdir(int disk, int (*see)(char *id, int file, int sys))
+{
+    DIR *d; struct dirent *x; char id[20], *p; int i, e;
+    memset(id, ' ', 18); id[18] = 0; id[16] = 'A';
+    if (disk != '*' && disk != 'A') return 0;
+    e = see(id, 0, 0); d = opendir("."); if (!d) return e;
+    while (!e && (x = readdir(d)) != 0) {
+        memset(id, ' ', 16); id[17] = '1'; p = strchr(x->d_name, '.');
+        if (!p || p == x->d_name || p - x->d_name > 8 || strlen(p) > 9)
+            continue;
+        for (i = 0; x->d_name + i < p; i++) id[i] = (char)wup(x->d_name[i]);
+        for (i = 0; p[i + 1]; i++) id[8 + i] = (char)wup(p[i + 1]);
+        e = see(id, 1, 0);
+    }
+    closedir(d); return e;
+}
 static int serase(char *id) { return remove(hname(id)) ? E_NOENT : 0; }
 static int sren(char *a, char *b)
 { return rename(hname(a), hname(b)) ? E_NOENT : 0; }
@@ -204,21 +248,28 @@ static int room(Node *d, u32 n)
     if (!p) return 0;
     d->b = p; d->cap = c; return 1;
 }
-static int load(Node *d, Finfo *f)
+/* CNT: only how long it is */
+static int load(Node *d, Finfo *f, int cnt)
 {
     char *b; int n, e, i, c; u32 max = f->lrecl ? f->lrecl : 1;
     if (!CMS) max = RECMAX;
     b = (char *)malloc(max + 8); if (!b) return E_NOMEM;
     e = sropen(d->id, b, max);
     if (e) { free(b); return e; }
-    if (d->bin) room(d, f->recs * f->lrecl);  /* at once */
+    if (d->bin && !cnt) room(d, f->recs * f->lrecl);  /* at once */
     while ((n = sread(b, max)) >= 0) {
         if (d->bin) {
+            if (cnt) { d->len += (u32)n; continue; }
             if (!room(d, d->len + (u32)n)) { e = E_NOMEM; break; }
             memcpy(d->b + d->len, b, n); d->len += (u32)n; continue;
         }
         if (f->fmt == 'F') while (n && b[n - 1] == ' ') n--;
         if (n == 1 && b[0] == ' ') n = 0;    /* an empty line */
+        if (cnt) {
+            for (i = 0; CMS && i < n; i++)
+                if (toasc((u8)b[i]) > 127) d->len++;
+            d->len += (u32)n + 1; continue;
+        }
         if (!room(d, d->len + (u32)n * 2 + 1)) { e = E_NOMEM; break; }
         if (!CMS) { memcpy(d->b + d->len, b, n); d->len += (u32)n; }
         else for (i = 0; i < n; i++) {
@@ -284,10 +335,11 @@ static Node *isopen(char *id)
             (id[16] == '*' || d->id[16] == id[16])) return d;
     return 0;
 }
+#define SMALL 65536u                    /* so much is kept, to be read */
 /* the node of a file that exists; it is in the list only if open */
 static int look(char *id, Node **r, int whole)
 {
-    Finfo f; int e; Node *d;
+    Finfo f; int e, cnt; Node *d;
     *r = d = isopen(id); if (d) return 0;
     e = sstat(id, &f); if (e) return e;
     if (kept && !memcmp(kept->id, id, 17) && (kept->all || !whole)) {
@@ -298,7 +350,8 @@ static int look(char *id, Node **r, int whole)
     memcpy(d->id, id, 19); d->bin = isbin(id); d->mtime = f.mtime;
     if (d->bin && f.fmt == 'F' && !whole) d->len = f.recs * f.lrecl;
     else {
-        e = load(d, &f); d->all = 1;
+        cnt = !whole && f.recs * f.lrecl > SMALL;
+        e = load(d, &f, cnt); d->all = (u8)!cnt;
         if (e) { drop(d); return e; }
     }
     *r = kept = d; return 0;
@@ -332,6 +385,7 @@ int wfclos(int fd)
 {
     Node *d = fils[fd].d, **p; int e = 0;
     fils[fd].kind = 0;
+    if (fils[fd].ls) { free(fils[fd].ls); fils[fd].ls = 0; }
     if (!d) return 0;
     fils[fd].d = 0;
     if (--d->refs) return 0;
@@ -393,6 +447,55 @@ int wfend(void)                          /* what was left open */
     for (i = 4; i < NFIL; i++)
         if (fils[i].kind && (e = wfclos(i)) != 0) r = e;
     return r;
+}
+/* ---- directories ---- */
+/* the names of a directory, all at once: CMS moves them when a file is
+   erased. In "/", the disks and the files of those which are not of the
+   system, each name once, on the first disk that has it */
+static char *ls; static u32 nls, cls; static int root;
+static int add(char *id, int file, int sys)
+{
+    char *p; int i, n;
+    if (file ? root && sys : !root) return 0;
+    if (file) {
+        for (i = 0; i < 16; i += 8) {    /* only what a path can say */
+            for (n = 8; n && id[i + n - 1] == ' '; n--) ;
+            if (!n) return 0;
+            while (n--) if (!okch((u8)id[i + n])) return 0;
+        }
+    }
+    if (nls == cls) {
+        p = (char *)malloc((cls + 200) * LSZ); if (!p) return E_NOMEM;
+        if (ls) { memcpy(p, ls, nls * LSZ); free(ls); }
+        ls = p; cls += 200;
+    }
+    p = ls + nls * LSZ; memcpy(p, id, 18);
+    p[18] = (char)(nls >> 8); p[19] = (char)nls; nls++; return 0;
+}
+static int cmp(const void *a, const void *b)
+{
+    u8 *p = (u8 *)a, *q = (u8 *)b; int i;
+    for (i = 0; i < LSZ; i++)            /* not the mode */
+        if (p[i] != q[i] && (i < 16 || i > 17)) return p[i] - q[i];
+    return 0;
+}
+int wflist(int fd)
+{
+    Node *d; u32 i, k; int e;
+    ls = 0; nls = cls = 0; root = fils[fd].disk == '*';
+    e = sdir(fils[fd].disk, add);
+    for (d = nodes; d && !e; d = d->next)    /* not written yet */
+        if (!d->gone && (root || d->id[16] == fils[fd].disk ||
+            (d->id[16] == '*' && fils[fd].disk == 'A')))
+            e = add(d->id, 1, 0);
+    if (e) { if (ls) free(ls); return e; }
+    if (nls) qsort(ls, nls, LSZ, cmp);
+    for (i = k = 0; i < nls; i++)
+        if (!k || ls[i * LSZ] == ' ' ||
+            memcmp(ls + i * LSZ, ls + (k - 1) * LSZ, 16))
+            memmove(ls + k++ * LSZ, ls + i * LSZ, LSZ);
+    if (fils[fd].ls) free(fils[fd].ls);
+    fils[fd].ls = ls; fils[fd].nls = k; return 0;
 }
 u32 wfsize(char *name)                   /* 0: it is not known */
 {

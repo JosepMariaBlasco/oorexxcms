@@ -1,0 +1,24 @@
+fd_readdir: SysFileTree and .File~list, 23 December 2026. ooRexx r14248, VM/370 CE V1R1.2.
+
+CMS has no call to list a disk: sdir (src/wfile.c) reads its directories in storage.
+  X'644'   the first active disk table: next +8, first block +10, files +20, mode +44,
+           "extension of" +45, flags +46 and +47
+  a block  entries of 40: name 0, type 8, mode 18; after them, the next block. Before the
+           first one, 8 bytes: the length of an entry, and of the block. A disk with 172
+           files (S) had only one block; the others, blocks of 800
+Entries move when a file is erased: the names are copied when the listing starts.
+
+tests/oorexx/arbol.rex SPEC OPTIONS:
+  /* DO           8: a d e f g s u y
+  *.REX F         6, as LISTFILE * REX A
+  /s/*.* FO     166 (172 files: the others were not looked at)
+  /y/*.* F      701 of 710: the other 9 have a $ in the name. 1.2 s of CPU more than HOLA
+  /*.* FOS    1,177, all the disks
+tests/oorexx/dir.rex: 45 files written, half erased while going round, 22 left, then none;
+  a file still open is listed.
+
+The size of a text is the length of its lines in UTF-8: the file is read. Over 64 KB, only
+counted: with all of it in storage, /y/*.* F killed WASM.
+
+Official tests as before (x86-64 with sanitizers, s390x): 27,289 of 27,289; 799 of 808. Not
+repeated on CMS. REXXCPS on VM/370: 24,960.

@@ -41,7 +41,7 @@ Ready; T=0.11/0.12 18:33:34
 ```
 
 A recursion that is too deep is Error 11, which a program can trap: about 1,500 internal
-calls, or 500 methods. Not yet: listing directories (`fd_readdir`: `SysFileTree`).
+calls, or 500 methods.
 
 ## Files
 
@@ -49,6 +49,12 @@ calls, or 500 methods. Not yet: listing directories (`fd_readdir`: `SysFileTree`
   `hola.rex`, the first in the search order, and a new one goes to A.
 - Names: eight and eight letters, digits and `+ - _ :`, with a dot between them; what is
   the same in every EBCDIC (not `$ # @`). Any other name does not exist, or is an error.
+- **Directories** can be listed (`SysFileTree`, `.File~list`), in order: `/b` has the files of
+  that disk. `/` has the disks, and the files of those which are not of the system (S and its
+  extensions), each name once, from the first disk that has it. So from `/`, `SysFileTree` with
+  `S` gives a file twice, `/hola.rex` and `/a/hola.rex`: ask for `/a/*.rex`, or without `S`.
+  A file with another name (`$BARSCR TEXT`) is not listed: it could not be opened either.
+- For ooRexx capitals do not matter in a name, as in CMS: `*.REX` finds `hola.rex`.
 - **Text**, unless the filetype is one of a list (`btype`, in `src/wfile.c`; more with
   `WASM (DAT PIC) NAME`): each record is a line, EBCDIC 1047 to UTF-8; what is not in
   Latin-1 is written as SUB (X'3F'). An empty line is a record with one blank. In files
@@ -162,7 +168,8 @@ WASM HOLA
 
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
 host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, the queue, threads' stacks
-of 256 KB, and `CMS` in `PARSE SOURCE`); and three patches: `address-cp.patch`, one line;
+of 256 KB, and `CMS` in `PARSE SOURCE`); and four patches: `address-cp.patch`, one line;
+`directories.patch`: capitals, and to look for directories without the size of each file;
 `probe-again.patch`: ooRexx asks if the stack is low only when it is deeper than ever before,
 and a second recursion may take more in each level; and `small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. Then, with
 `cms/send.py -b` and `READCARD`:
