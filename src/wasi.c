@@ -5,6 +5,7 @@
 #include <time.h>
 #include "wasm.h"
 #include "wfile.h"
+#define CMS (('A' & 255) == 0xC1)
 int wargc, wexit; char **wargv;
 static u32 seed;
 static Mem *mof(Thr *t) { return t->fr[t->nf - 1].f->in->mm[0]; }
@@ -65,10 +66,29 @@ static int fdwrite(Thr *t, Fn *f, cell *a)
     p32(m, a[3], tot);
     RET(0)
 }
+/* a character of the system, in UTF-8: how many bytes */
+static u32 utf8(int c, u8 *b)
+{
+    c = toasc((u8)c); if (c < 128) { b[0] = (u8)c; return 1; }
+    b[0] = (u8)(0xC0 | c >> 6); b[1] = (u8)(0x80 | (c & 63)); return 2;
+}
+static u32 ulen(char *s)                 /* of a string, with its end */
+{ u32 n = 1; u8 b[2]; while (*s) n += CMS ? utf8(*s++, b) : (s++, 1);
+  return n; }
+static u32 uput(Mem *m, u32 p, char *s)  /* the next address */
+{
+    u8 b[2]; u32 n;
+    for (; *s; s++) {
+        if (CMS) n = utf8(*s, b); else { b[0] = (u8)*s; n = 1; }
+        mput(m, p, b, n); p += n;
+    }
+    b[0] = 0; mput(m, p, b, 1); return p + 1;
+}
 static int fdread(Thr *t, Fn *f, cell *a)    /* a line at most */
 {
-    Mem *m = mof(t); u32 i, p, n, tot = 0; int c = 0; u8 b;
-    Fil *h = fof(a[0]);
+    static int left = -1;                /* half of a character */
+    Mem *m = mof(t); u32 i, p, n, tot = 0; int c = 0;
+    u8 b[2]; Fil *h = fof(a[0]);
     (void)f;
     if (h && h->kind == P_DIR) RET(E_ISDIR)
     if (h ? !(h->fl & O_RD) : a[0] != 0) RET(E_BADF)
@@ -79,9 +99,14 @@ static int fdread(Thr *t, Fn *f, cell *a)    /* a line at most */
         NEED(p, n)
         if (h) { tot += wfread((int)a[0], m, p, n); continue; }
         while (n) {
-            c = wgetc(); if (c == EOF) break;
-            b = (u8)(c == '\n' ? 10 : toasc(c));
-            mput(m, p, &b, 1); p++; n--; tot++;
+            if (left >= 0) { b[0] = (u8)left; left = -1; }
+            else {
+                c = wgetc(); if (c == EOF) break;
+                if (c == '\n') b[0] = 10;
+                else if (!CMS) b[0] = (u8)c;
+                else if (utf8(c, b) == 2) left = b[1];
+            }
+            mput(m, p, b, 1); p++; n--; tot++;
             if (c == '\n') break;
         }
     }
@@ -92,19 +117,17 @@ static int argssz(Thr *t, Fn *f, cell *a)
 {
     Mem *m = mof(t); u32 n = 0; int i;
     (void)f; NEED(a[0], 4) NEED(a[1], 4)
-    for (i = 0; i < wargc; i++) n += (u32)strlen(wargv[i]) + 1;
+    for (i = 0; i < wargc; i++) n += ulen(wargv[i]);
     p32(m, a[0], (u32)wargc); p32(m, a[1], n);
     RET(0)
 }
 static int argsget(Thr *t, Fn *f, cell *a)
 {
-    Mem *m = mof(t); u32 p = a[1], v = a[0]; int i; char *s; u8 b;
+    Mem *m = mof(t); u32 p = a[1], v = a[0]; int i; char *s;
     (void)f; NEED(v, (u32)wargc * 4)
     for (i = 0; i < wargc; i++) {
-        s = wargv[i]; NEED(p, (u32)strlen(s) + 1)
-        p32(m, v, p); v += 4;
-        for (; *s; s++) { b = (u8)toasc((u8)*s); mput(m, p++, &b, 1); }
-        b = 0; mput(m, p++, &b, 1);
+        s = wargv[i]; NEED(p, ulen(s))
+        p32(m, v, p); v += 4; p = uput(m, p, s);
     }
     RET(0)
 }

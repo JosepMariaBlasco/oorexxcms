@@ -52,3 +52,5 @@ void wsput(u8 *p, u32 n);
 void wcmend(void);
 int wsvc202(char *pl, char **ep, int how);
 int wnewcm(void);                        /* CMS is later than VM/370 */
+u8 *wfmod(char *name, u32 *len);         /* a module: NAME WASM */
+void wfmend(void);

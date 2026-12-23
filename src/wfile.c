@@ -483,7 +483,20 @@ static int load(Node *d, Finfo *f, int cnt)
     b = (char *)malloc(max + 8); if (!b) return E_NOMEM;
     e = sropen(d->id, b, max);
     if (e) { free(b); return e; }
-    if (d->bin && !cnt) room(d, f->recs * f->lrecl);  /* at once */
+    if (d->bin && !cnt && f->fmt != 'F') room(d, f->recs * f->lrecl);
+#if CMS
+    if (d->bin && f->fmt == 'F') {       /* a call for each 60 K */
+        u32 left = f->recs, k = 61440u / max; char *q;
+        if (!k) k = 1;
+        if (!room(d, left * max)) e = E_NOMEM;
+        for (q = (char *)d->b; left && !e; left -= k, q += k * max) {
+            if (k > left) k = left;
+            rf.buffer = q; rf.numRecords = (short)k;
+            if (sread(q, k * max) != (int)(k * max)) e = E_IO;
+        }
+        d->len = e ? 0 : f->recs * max; sclose(); free(b); return e;
+    }
+#endif
     while ((n = sread(b, max)) >= 0) {
         if (d->bin) {
             if (cnt) { d->len += (u32)n; continue; }
@@ -726,10 +739,18 @@ int wflist(int fd)
     if (fils[fd].ls) free(fils[fd].ls);
     fils[fd].ls = ls; fils[fd].nls = k; return 0;
 }
-u32 wfsize(char *name)                   /* 0: it is not known */
+/* all of NAME WASM. It is ours until the end: then, wfmend */
+#if CMS
+static u8 *mb; static u32 mcap;
+u8 *wfmod(char *name, u32 *len)
 {
-    char id[20]; Finfo f; int i;
+    char id[20]; Node *d; int i; u8 *p;
     memset(id, ' ', 18); memcpy(id + 8, "WASM    *", 9); id[18] = 0;
     for (i = 0; i < 8 && name[i]; i++) id[i] = (char)wup(name[i]);
-    return !CMS || sstat(id, &f) ? 0 : f.recs * f.lrecl;
+    if (look(id, &d, 1)) return 0;
+    p = d->b; *len = d->len; kept = 0;
+    if (d->big) { mb = p; mcap = d->cap; }
+    free(d); return p;
 }
+void wfmend(void) { if (mb) wsput(mb, mcap); mb = 0; }
+#endif

@@ -244,7 +244,7 @@ static int sget(char *b)
 void wcmend(void)                        /* the last thing that is done */
 {
 #if CMS
-    unfenc();
+    unfenc(); wfmend();
 #endif
 }
 static int tonly;

@@ -23,3 +23,20 @@ module made on CMS 15 has the same. In case it does: the new CMS15 EXEC, step 3.
 
 How much there is for data (7 MB of linear memory at most): 15,250 strings of 100 characters, in an array;
 then Error 5.
+
+17:39, after DEFINE STORAGE 64M (the most that its directory entry allows) and IPL CMS: WASM HOLA is right. So
+the module made there with RESET is good in a new session; the problem is only of VM/370.
+
+The terminal (tests/oorexx/lee.exec), 17:51: the same as REXX370, line by line, also with only
+Enter, but for letters with an accent, which were lost: what is typed, and the arguments, went to the
+program in Latin-1, not in UTF-8. The same on VM/370. Corrected after it (utf8, in src/wasi.c).
+
+It took 7.4 s of CPU, most of it to start. On VM/370 (hola.rex), CPU in ms, by DIAGNOSE C:
+                                               before      now
+  reading rexx.wasm                               135        5   60 KB in each RDBUF, not a record
+  the module, and its 7 MB                         59       48
+  ooRexx, until it reads rexx.img                  97       53
+  reading rexx.img                                 20       16
+  putting right the addresses of the image        538      396   MemoryObject::restoreImage
+  the rest                                        140      125
+  Ready; T=                                      0.93     0.67   (noise: about 20 %)

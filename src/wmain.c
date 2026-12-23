@@ -28,21 +28,18 @@ static u32 truel(u8 *p, u32 n)
 }
 static u8 *slurp(char *name, u32 *len)
 {
-    FILE *f; u8 *p; u32 c = 65536, n = 0, g; char b[80];
-    f = 0;
-    if (toloc(0x41) != 0x41) {           /* CMS */
-        sprintf(b, "%.8s WASM A", name); f = fopen(b, "rb");
-        if (!f) { sprintf(b, "%.8s WASM *", name); f = fopen(b, "rb"); }
-    } else f = fopen(name, "rb");
-    if (!f) return 0;
-    if ((g = wfsize(name)) > 0) c = g + 1;
+#if ('A' & 255) == 0xC1
+    return wfmod(name, len);
+#else
+    FILE *f; u8 *p; u32 c = 65536, n = 0, g;
+    f = fopen(name, "rb"); if (!f) return 0;
     p = (u8 *)malloc(c);
     while (p && (g = (u32)fread(p + n, 1, c - n, f)) > 0) {
         n += g;
-        if (n == c) { c += c < 1048576u ? c : 524288u;
-                      p = (u8 *)realloc(p, c); }
+        if (n == c) { c *= 2; p = (u8 *)realloc(p, c); }
     }
     fclose(f); *len = n; return p;
+#endif
 }
 int main(int argc, char **argv)
 {
@@ -62,15 +59,18 @@ int main(int argc, char **argv)
     p = slurp(argv[1], &n);
     if (!p) { printf("WSM002E %s WASM not found\n", argv[1]); return 28; }
     m = wload(p, truel(p, n), 0);
-    if (!m) { printf("WSM003E Not a valid module: %s\n", werr); return 32; }
+    if (!m) {
+        printf("WSM003E Not a valid module: %s\n", werr); wcmend();
+        return 32;
+    }
     wonce = 1; wargc = argc - 1; wargv = argv + 1;
     t = wthr(65536u, 6000);
     in = winst(m, wasires, t, &rc);
-    if (!in) { printf("WSM004E %s\n", werr); return 36; }
+    if (!in) { printf("WSM004E %s\n", werr); wcmend(); return 36; }
     for (i = 0; i < m->nex; i++)
         if (sameas(m->ex[i].nam.s, m->ex[i].nam.n, "_start")) break;
     if (i == m->nex || m->ex[i].kind != K_FUN) {
-        printf("WSM005E The module has no _start\n"); return 36;
+        wcmend(); printf("WSM005E The module has no _start\n"); return 36;
     }
     wexport(in, m->ex[i].nam.s, m->ex[i].nam.n, &x);
     rc = wenter(t, x.f, 0);
