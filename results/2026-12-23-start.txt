@@ -23,3 +23,8 @@ The same results as without it: 14 programs of tests/oorexx on Linux (with sanit
 VM/370. The time and RANDOM are new each time. Storage: 15,250 strings of 100, as before.
 Official tests with this code: 27,289 and 799 of 808, on x86-64, s390x and VM/370.
 REXXCPS: 23,815 and 28,581 (it varies).
+
+The fence did not work with this, on VM/370: with holes in the list of free storage, DMSFREE gave
+one of them and not what we asked for beside us, and a command had 3,408 KB, over us. Now we take the
+holes first (wsat, in src/wcmd.c): 1,640 KB, as it was, and CMS has all its storage at the end. After a
+LOAD in the same session it still fails, with DMSFRE159T.

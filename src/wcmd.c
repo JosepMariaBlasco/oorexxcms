@@ -89,17 +89,30 @@ static int skey(int k)                   /* the storage key; the old one */
 static u32 modlo, modhi, fen;            /* FEN: how much we have */
 static void loccnt(u32 v)
 { int o = skey(0); NW(LOCCNT) = v; skey(o); }
+/* N bytes at AT, which is where what is free ends. DMSFREE looks first in
+   its list, where there may be holes as big: we take them, and give them
+   back when we have ours */
+#define HOLES 40
+static u8 *wsat(u8 *at, u32 n)
+{
+    u8 *h[HOLES], *p = 0; int i = 0;
+    while (i < HOLES) {
+        p = wsget(n); if (!p || p == at) break;
+        h[i++] = p; if (p < at) break;
+    }
+    if (p != at) p = 0;
+    while (i) wsput(h[--i], n);
+    return p;
+}
 static void fence(void)
 {
     char b[64]; u32 lo = modlo & ~4095u, hi = (modhi + 4095) & ~4095u;
-    u32 f = NW(FREELOWE); u8 *p = 0, *q = 0;
+    u32 f = NW(FREELOWE); u8 *p = 0;
     if (wnewcm()) return;                /* there CMS does know it */
     if (fen || lo < 0x30000 || f < hi) return;
     memcpy(b, (char *)lo, 64); loccnt(0x20000);
-    if (f > hi) p = wsget(f - hi);       /* first what is over us */
-    if (f == hi || p == (u8 *)hi) q = wsget(hi - lo);
-    if (q == (u8 *)lo) fen = hi - lo;
-    else if (q) wsput(q, hi - lo);
+    if (f > hi) p = wsat((u8 *)hi, f - hi);    /* first what is over us */
+    if ((f == hi || p) && wsat((u8 *)lo, hi - lo)) fen = hi - lo;
     if (p) wsput(p, f - hi);
     memcpy((char *)lo, b, 64);
 }
