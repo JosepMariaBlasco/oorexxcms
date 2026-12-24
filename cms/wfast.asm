@@ -154,6 +154,15 @@
          NEXT  6
          NEXT  10
          MEND
+         MACRO
+&L       LIM   &R                  all of it is there?
+&L       CLR   &R,8
+         BH    SLOW
+         LR    0,&R
+         ALR   0,5
+         CLR   0,8
+         BH    SLOW
+         MEND
 WFAST    CSECT
          ENTRY WFTAB,WHMV
          USING WFAST,15
@@ -227,7 +236,9 @@ TAB      EQU   *                   and each one, by number: WOPS H
          JT    DIVS                                         109
          JS    82
          JT    EXT8,EXT16                                   192
-         JS    25
+         JS    16
+         JT    COPY,FILL                                    210
+         JS    7
          JT    ATOM                                         219
          JS    36
          JT    MOV,MOV2,C16,C32,C64,BR,BRN,BRZ              256
@@ -603,6 +614,146 @@ ATOM8    BIG   0,6
          IC    0,0(3,6)
          ST    0,0(,5)
          NEXT  10
+* memory.copy and memory.fill: D S N, or D byte N. Whole words with
+* MVC or MVCL, and what is left, byte by byte. R3 D, R4 S, R5 N
+COPY     OP    210
+         LH    15,2(,9)
+         AR    15,7
+         S     15,F12
+         LM    3,5,0(15)
+         LTR   5,5
+         BZ    SLOW
+         CLR   5,8
+         BH    SLOW
+         LIM   3
+         LIM   4
+         C     5,F4
+         BL    COPB
+         LR    0,3
+         XR    0,4
+         NR    0,10
+         BNZ   COPB                not in step
+         LR    0,3
+         SLR   0,4
+         CLR   0,5
+         BL    COPD                D is inside of S: from the end
+         LCR   2,3
+         NR    2,10
+         BZ    COPU
+         SR    5,2
+         BAL   14,BYUP
+COPU     LR    2,5
+         N     2,FM4
+         BZ    COPT
+         NR    5,10
+         LA    1,0(3,6)
+         LA    15,0(4,6)
+         AR    3,2
+         AR    4,2
+COPL     C     2,F256
+         BNH   COPE
+         MVC   0(256,1),0(15)
+         LA    1,256(,1)
+         LA    15,256(,15)
+         S     2,F256
+         B     COPL
+COPE     BCTR  2,0
+         EX    2,COPM
+COPT     LTR   2,5
+         BZ    COPX
+         BAL   14,BYUP
+COPX     NEXT  4
+COPM     MVC   0(0,1),0(15)
+COPB     LR    2,5                 all of it by bytes
+         CLR   3,4
+         BH    COPC
+         BAL   14,BYUP
+         NEXT  4
+COPC     AR    3,5
+         AR    4,5
+         BAL   14,BYDN
+         NEXT  4
+COPD     AR    3,5
+         AR    4,5
+         LR    2,3
+         NR    2,10
+         BZ    COPV
+         SR    5,2
+         BAL   14,BYDN
+COPV     LR    2,5
+         SRL   2,2
+         LTR   2,2
+         BZ    COPZ
+         NR    5,10
+COPW     S     3,F4
+         S     4,F4
+         L     0,0(4,6)
+         ST    0,0(3,6)
+         BCT   2,COPW
+COPZ     LTR   2,5
+         BZ    COPX
+         BAL   14,BYDN
+         NEXT  4
+BYUP     LR    1,4                 R2 bytes, and D and S go on
+         XR    1,10
+         IC    0,0(1,6)
+         LR    1,3
+         XR    1,10
+         STC   0,0(1,6)
+         LA    3,1(,3)
+         LA    4,1(,4)
+         BCT   2,BYUP
+         BR    14
+BYDN     BCTR  3,0                 the same, backwards
+         BCTR  4,0
+         LR    1,4
+         XR    1,10
+         IC    0,0(1,6)
+         LR    1,3
+         XR    1,10
+         STC   0,0(1,6)
+         BCT   2,BYDN
+         BR    14
+FILL     OP    211
+         LH    15,2(,9)
+         AR    15,7
+         S     15,F12
+         LM    3,5,0(15)
+         LTR   5,5
+         BZ    SLOW
+         CLR   5,8
+         BH    SLOW
+         C     5,F16M              the most of a MVCL
+         BNL   SLOW
+         LIM   3
+         LR    2,5
+         C     5,F4
+         BL    FILT
+         LCR   2,3
+         NR    2,10
+         BZ    FILW
+         SR    5,2
+         BAL   14,FIBY
+FILW     LR    1,5
+         N     1,FM4
+         BZ    FILE
+         LA    0,0(3,6)
+         AR    3,1
+         NR    5,10
+         LR    15,4                the byte, and nothing to move
+         SLL   15,24
+         LR    14,0
+         MVCL  0,14
+FILE     LTR   2,5
+         BZ    COPX
+FILT     BAL   14,FIBY
+         NEXT  4
+FIBY     LR    1,3
+         XR    1,10
+         STC   4,0(1,6)
+         LA    3,1(,3)
+         BCT   2,FIBY
+         BR    14
 * arithmetic: R with two places, C with a constant
 RADD     OP    330
          ARR   AL
@@ -741,6 +892,9 @@ H16      DC    H'16'
 H18      DC    H'18'
 H24      DC    H'24'
 FM1      DC    F'-1'
+FM4      DC    F'-4'
+F256     DC    F'256'
+F16M     DC    X'01000000'
 F2       DC    F'2'
 F3       DC    F'3'
 F4       DC    F'4'

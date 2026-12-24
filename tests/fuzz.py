@@ -34,6 +34,12 @@ def st(d):
     if x<.5: return '(i32.%s offset=%d %s %s)'%(r.choice(['store','store8','store16']),r.choice([0,1,2,4,40000]),addr() if r.random()<.8 else '(i32.const %d)'%r.choice([0,4,5,64]),ex(2))
     if x<.55: return '(global.set %d %s)'%(r.randrange(2),ex(2))
     if x<.6: return '(i64.store offset=%d %s (i64.extend_i32_s %s))'%(r.choice([0,4,8,3]),addr(),ex(2))
+    if x<.64:
+        b=r.choice([0,64,30000]); n=r.choice(['(i32.const %d)'%r.choice([1,2,3,4,5,7,8,20,56,300,1000]),'(i32.and %s (i32.const 127))'%ex(1)])
+        if r.random()<.35: return '(memory.fill %s %s %s)'%(addr(),ex(1),n)
+        q=addr() if r.random()<.5 else '(i32.add (i32.const %d) (i32.and %s (i32.const 31)))'%(b,ex(1))
+        t=addr() if r.random()<.5 else '(i32.add (i32.const %d) (i32.and %s (i32.const 31)))'%(b,ex(1))
+        return '(memory.copy %s %s %s)'%(q,t,n)
     if d<=0: return '(local.set %d %s)'%(r.randrange(NL),ex(2))
     if x<.8: return '(if %s (then %s) (else %s))'%(ex(2),st(d-1),st(d-1))
     if x<.9: return '(block (br_if 0 %s) %s)'%(ex(2),st(d-1))
