@@ -80,3 +80,12 @@ CPU, s, the version of midday and this one, turn and turn about:
   Hercules 3.13 (Linux)          5.67 (6 runs)     6.22 (6)     10 % slower: why, not known
   SDL Hercules 4.9.1 (Linux)     7.38 (4 runs)     6.65 (4)     10 % faster
 Tests as before, and 900 more programs of fuzz.py: the same.
+
+Against bREXX, native, on the VM/370 CE V1R1.2 of the user (SDL Hercules 4.9.1, Windows), run by the user at 15:47 and
+15:50 (14:47 and 14:50 there): the same REXXCPS EXEC with both, one run of each. By CPU, for the clauses come from
+the number of them, 1,000 for each iteration, and not from what REXXCPS says: the clock of bREXX goes at twice the
+speed (2026-12-22-speed.txt), so it says half.
+                      10 x 30, CPU, s   clauses/s     10 x 100, CPU, s   clauses/s
+  bREXX 1.0.1                    8.18      36,700                29.17      34,300
+  ooRexx on WASM/CMS             8.76      34,200                26.89      37,200
+Ours has in it to start ooRexx and to translate the functions. With 10 x 100 it is 8 % faster than bREXX.
