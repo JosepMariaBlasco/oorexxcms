@@ -75,7 +75,8 @@ What to do with it: fewer storage accesses first; then, calls that do not go thr
 
 Then, results which nobody reads again are not stored; registers go on where two ways meet, if they have the same;
 and each segment has its own copy of call and return. REXXCPS 10 x 30, on esa: 824 to 780 million instructions,
-467 to 415 of storage, 34.6 to 20.2 of changes of page. By the prices above: 22.1 to 19.2 s. Not measured there yet.
+467 to 415 of storage, 34.6 to 20.2 of changes of page. By the prices above: 22.1 to 19.2 s, 13 % less.
+Measured there, at the end: 10 % less.
 CPU, s, the version of midday and this one, turn and turn about:
   Hercules 3.13 (Linux)          5.67 (6 runs)     6.22 (6)     10 % slower: why, not known
   SDL Hercules 4.9.1 (Linux)     7.38 (4 runs)     6.65 (4)     10 % faster
@@ -89,3 +90,9 @@ speed (2026-12-22-speed.txt), so it says half.
   bREXX 1.0.1                    8.18      36,700                29.17      34,300
   ooRexx on WASM/CMS             8.76      34,200                26.89      37,200
 Ours has in it to start ooRexx and to translate the functions. With 10 x 100 it is 8 % faster than bREXX.
+
+On the real VM/ESA 2.4, run by the user, REXXCPS 10 x 30, clauses per second and CPU:
+  the version of midday    8,471  T=36.17/36.32 (13:46)     8,592  T=35.78/35.92 (15:56)
+  this one                 9,469  T=32.46/32.60 (16:06, one run)
+So 10 % less CPU. The native REXX (25,037) is now 2.6 times as fast as ours; on 23 December, 5.8.
+To know which module there is: LISTFILE WASM MODULE A (LABEL. The one of midday has 93 blocks; this one, over 100.
