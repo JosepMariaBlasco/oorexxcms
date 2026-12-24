@@ -1,0 +1,64 @@
+"""The test suite of ooRexx (test/trunk, exported with svn) for a system with names of eight letters:
+prep.py TESTTRUNK OUT      makes OUT/files: g001.tst..., with the framework, and OUT/index.txt: name, group.
+What changes, always with the same number of lines before: the names of the files in ::requires; no rxregexp, a library which only
+looks for files; the directory of the framework; and CMS is one more host which is neither Unix nor Windows.
+And the names of the files that the tests make: those written in them, here, always the same for each (LONG); the
+others, when they are made (shortName)."""
+import sys,os,re
+T,O=sys.argv[1:]; F=O+'/files'; os.makedirs(F,exist_ok=True)
+rd=lambda p:open(p,'rb').read()
+def sub(b,*rs):
+    for a,c in rs:
+        n=b.count(b'\n'); b,k=re.subn(a,c,b); assert k and b.count(b'\n')==n,a
+    return b
+NAMES=[(b'ooTest.frm',b'ootest.frm'),(b'OOREXXUNIT.CLS',b'oorexxu.cls'),(b'FileUtils.cls',b'fileutil.cls')]
+def req(b):
+    def one(m):
+        l=m.group(0)
+        for a,c in NAMES: l=re.sub(re.escape(a),c,l,flags=re.I)
+        return l
+    return re.sub(rb'(?im)^[ \t]*::[ \t]*requires[^\n]*',one,b)
+LONG={}                  # a name with an extension which is not eight and eight, wherever it is written
+ok=lambda n:re.fullmatch(rb'[A-Za-z0-9+_-]{1,8}\.[A-Za-z0-9+_-]{1,8}',n)
+def names(b):
+    def one(m):
+        n=m.group(0)
+        if ok(n) or n.lower() in (b'ootest.frm',b'rxregexp.cls',b'oorexxu.cls',b'fileutil.cls'): return n
+        k=n.lower(); LONG.setdefault(k,b'zt%04d.'%len(LONG)+n.rsplit(b'.',1)[1]); return LONG[k]
+    return re.sub(rb'(?i)(?<![\w.~/\\-])[a-z][\w+-]*(?:\.[\w+-]+)*\.(?:cls|rex|txt|out|dat|tmp|cmd|inp|log|cat|msg)(?![\w.(])',one,b)
+SHORT=b"""
+/* WASM/CMS: a name of a file which is not eight and eight, as one that is: always the same one */
+::routine shortName public
+  use strict arg name
+  if \\name~isA(.string) then return name
+  parse var name fn '.' ft
+  if fn~length <= 8, ft~length <= 8, ft~pos('.') = 0, name~verify('/\\ ', 'M') = 0, fn \\== '', ft \\== '' then return name
+  if name~verify('/\\ ', 'M') > 0 then return name
+  if \\.local~hasEntry('SHORT.NAMES') then .local['SHORT.NAMES'] = .stringTable~new
+  t = .local['SHORT.NAMES']
+  if \\t~hasIndex(name~upper) then do
+    ft = name~substr(name~lastPos('.') + 1)
+    if name~pos('.') = 0 | ft~length > 8 | ft == '' then ft = 'dat'
+    t[name~upper] = 'zr' || (t~items + 1)~right(4, 0)'.'ft
+  end
+  return t[name~upper]
+"""
+out={}
+out['ootest.frm']=sub(req(rd(T+'/ooTest.frm')),(rb'(?m)^::requires "rxregexp.cls"',b'-- rxregexp: not here'))
+out['oorexxu.cls']=sub(req(rd(T+'/framework/OOREXXUNIT.CLS')),
+  (rb'"EMSCRIPTEN", "WASI"\)',b'"EMSCRIPTEN", "WASI", "CMS")'),
+  (rb'(?m)^  self~init:super\(name, dir\)',b'  self~init:super(shortName(name), dir)'),
+  (rb'fileSpec~left\(fileSpec~caseLessPos\("OOREXXUNIT.CLS"\) - 2 \)',b'"/"'))+SHORT
+out['fileutil.cls']=sub(req(rd(T+'/framework/FileUtils.cls')),(rb'(?m)^  fsObj = .stream~new\(name\)',b'  fsObj = .stream~new(shortName(name))'))
+B=T+'/ooRexx/base'; L=[]
+for d,_,fs in os.walk(B): L+=[os.path.relpath(d+'/'+f,B) for f in fs if f.endswith('.testGroup')]
+ix=open(O+'/index.txt','w')
+for i,g in enumerate(sorted(L),1):
+    n='g%03d'%i; out[n+'.tst']=names(req(rd(B+'/'+g))); ix.write('%s %s\n'%(n,g))
+for n,b in out.items(): open(F+'/'+n,'wb').write(b.replace(b'\r\n',b'\n'))
+for d,_,fs in os.walk(B):    # and the few files that come with them
+    for f in fs:
+        n=names(f.encode()).decode()
+        if not f.endswith('.testGroup') and ok(n.encode()): out[n]=names(rd(d+'/'+f)); open(F+'/'+n,'wb').write(out[n]); print(f,n)
+open(O+'/names.txt','wb').write(b''.join(v+b' '+k+b'\n' for k,v in LONG.items()))
+print(len(L),'groups,',len(LONG),'names')

@@ -1,0 +1,54 @@
+The test suite of ooRexx (test/trunk r14248, the groups of ooRexx/base) on WASM/CMS, 24 December 2026.
+
+VM/370 CE V1R1.2, Hercules 3.13, CMSUSER with 15360K, WASM of b823114; ooRexx trunk r14248, the snapshot. Each group by
+itself, as WASM (TST FRM CLS) REXX G002.TST. How: tests/suite/. The names of the suite do not fit in eight and eight: prep.py
+changes them, there and in the framework. Not the other parts of the suite (API, extensions, samples).
+
+                                 on CMS          the same WASM/CMS on Linux, with all the memory
+  groups                         370             370
+  with no failure                293             309       (18 of them have nothing to run here: Windows, Unix)
+  with some                       70              60
+  with no result                   7               1
+  tests run                   21,453          23,275
+  assertions                 285,268         303,468
+  failures and errors            375             434
+On CMS, about an hour: 2 to 5 s of CPU for most groups, half of it to load the framework.
+144 groups were run with (MEM=15) and the names of the first version of prep.py; the others with the memory by default.
+The groups with helper programs (NEWFILE REX...) are better on CMS: on Linux those files were not beside them.
+
+Why they fail on CMS (353 different tests):
+  148  a command of a shell, or `rexx` in another process: there is none (RC -3), and WASM does not run inside WASM
+   39  Error 5, no more storage: strings of 500,000 to 1,000,000, collections of a million... As it must be
+  166  the others, not gone through one by one: names and paths of Unix (/dev/null, links, no extension), what a
+       file of records cannot keep (a last line with no end), and clocks: Ticker and SysSleep are late, by 0.2 to 0.6 s
+Nothing seen that is wrong in an instruction, in arithmetic or in PARSE: what fails on CMS and not on Linux is storage or time,
+but Macrospace and SysGetMessage at first, for files sent or typed wrong; right after that.
+
+With no result, 7:
+  Array, CALL, RAISE     trap, call stack exhausted: a defect of ooRexx, below
+  Stream                 trap, uncaught exception; the same on Linux with 8 MB, and not with 25. Not known
+  PRECEDENCE             Error 5 while the framework makes the suite: too many tests for 8 MB
+  DateTime               more than 400 s (110 on Linux): stopped
+  MethodArgs             needs rxregexp, which this build has not
+
+The defect, in ooRexx itself: out of storage, trapped, and out of storage again. NormalSegmentSet::handleAllocationFailure
+(MemorySegment.cpp) keeps a segment (recoverSegment) to be able to report Error 5; it is used once, and nobody puts another in
+its place. The next time, createExceptionObject asks for storage, there is none, that reports Error 5, which asks for storage...
+until the stack ends. In the three groups, seen on Linux with 8 MB (128 pages): the chain of calls is this one, over and over.
+Native ooRexx does it too, r14349 (Ubuntu 24.04, x86-64), with ulimit -v 200000: a segmentation fault each of 4 times (once
+in gdb, the same chain, 3,600 levels):
+
+  a = .nil; signal on syntax name first
+  do forever; a = .link~new(a, 0); end
+  first: say 'first' condition('o')~code
+  do k = 1 to 30; call more; end
+  exit
+  more: procedure expose a
+    signal on syntax name again
+    do forever; a = .link~new(a, 0); end
+    again: return
+  ::class link
+  ::method init; expose n v; use arg n, v
+
+Two traps for who runs it: ECHO, SET, SLEEP and TYPE are commands of CP or CMS, and ECHO takes the terminal (oncms.py says what to
+do); and with (MEM=15) the code of WJIT may find no storage, DMSFREE types DMSFRE159T, and the program goes slower, but well.
