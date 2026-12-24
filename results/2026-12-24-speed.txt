@@ -46,5 +46,5 @@ and the native one is 3.0 times as fast as ours; it was 5.8. One run. esa counts
 this: some 23 million per second there, by CPU.
 The same with (HEAT=0), only interpreted, at 13:51: 4,816, T=61.73/61.93. So the code of WJIT is 1.71 times as fast
 there, and COPY and FILL (and the memory over the 16 MB) made it 1.12 times as fast. By esa's count WJIT takes
-half of the instructions: there each one costs some 19 % more than those of WFAST; on VM/370, the same. Why, not
+half of the instructions (824 million, not 1,728): there each one costs some 23 % more than those of WFAST; on VM/370, the same. Why, not
 known. It is not going to 31 bits and back: both do it as many times.
