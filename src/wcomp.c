@@ -776,10 +776,12 @@ static void after(u32 fi, Fn *f)
     fclose(o);
 }
 #endif
+int wheat = 1000;                        /* 0: never; 1: always */
 static void sizes(Fn *f)
 {
     f->fsb = (f->nloc + f->maxst) * 4; f->zo = f->ty->pc * 4;
-    f->zb = (f->nloc - f->ty->pc) * 4 - 1;
+    f->zb = (f->nloc - f->ty->pc) * 4 - 1; 
+    f->heat = wheat ? wheat : 0x7FFFFFFF;
 }
 int wcomp(Mod *m, u32 fi, Fn *f)
 {

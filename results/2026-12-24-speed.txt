@@ -15,8 +15,27 @@ On VM/370, one after the other: 21,519 and 21,522 before, T=14.2; 27,187 and 24,
 Tests: 27,289 and 799 of 808, as always, below the 16 MB and over them; fuzz.py, which now makes both
 instructions, seeds 1 to 300, the same on Linux, below and over; 15 programs of tests/oorexx, the same output.
 
-What is left. REXXCPS executes 129 million of our instructions, 12.6 of the machine for each one; of the 9 of
-an addition only one adds: the others look for the operands (6) and go to the next one (3).
-  the most frequent: i32.load 17 %, add a constant 10 %, i32.store 9 %, move 7 %
-Made code of the 370 when a function is translated, by the same count: 901 M for those 1,636 M, with nothing
-kept in registers between two of them. An estimate, not a measurement.
+Then, code of the 370 (src/wjit.c). REXXCPS 10 x 30 executes 129 million of our instructions; interpreted,
+12.6 of the machine for each one. An addition took 9, and only one adds.
+
+  esa, 32 MB, millions of instructions       this morning   COPY, FILL   WJIT
+  REXXCPS 10 x 30                                 2,021.7      1,655.8    818.5
+  carga.rex                                       1,534.1      1,296.8    618.4
+  hilos.rex                                         844.0        691.1    420.0
+  hondo.rex                                         322.8        274.6    217.3
+  dir.rex                                            66.0         61.3     58.7
+  hola.rex                                           11.9         11.6     11.7
+In REXXCPS 237 functions are translated, and 1.5 % of ours are still interpreted. A program that ends at once does
+not gain, and may lose up to a tenth (formas.rex: 18.4 to 20.7).
+
+  VM/370, REXXCPS 10 x 30, CPU, s             14.2  14.2      11.2  11.6    5.9  5.6  5.4
+  clauses per second                          21,519 21,522   27,187 24,250 50,107 40,333 48,605
+bREXX, native, did 61,000 by CPU (2026-12-22-speed.txt).
+
+Tests, below the 16 MB and over them, with all translated at the first call, at the second, at the third and never:
+27,289 and 799 of 808, as always. fuzz.py, 750 programs, interpreted, translated and half and half: the same as
+Linux. 16 programs of tests/oorexx, translated after 1, 20 and 1,000 calls: the same output.
+
+What is left, of the 818: 445 are code of WJIT; some 215, calls (call_indirect, 46 each; call, 24; return, 13);
+60, to translate. Nothing there gives more than some units per cent by itself. What would: results which nobody
+reads again are stored in the frame (one instruction of each four, more or less; not counted).

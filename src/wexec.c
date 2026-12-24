@@ -111,6 +111,13 @@ static char TDIV[] = "integer divide by zero";
 static char TOVF[] = "integer overflow";
 static char TSTK[] = "call stack exhausted";
 
+#ifdef WFAST
+#define SAVPC { fr->pc = pc; fr->nr = s.npc == pc ? s.nat : 0; }
+#define GETNR if (fr->nr) { s.npc = fr->pc; s.nat = fr->nr; }
+#else
+#define SAVPC fr->pc = pc;
+#define GETNR
+#endif
 int wrun(Thr *t, int base)
 {
     u16 *pc, *ip; cell *sp, *fp; Frame *fr; Fn *f, *fn; Inst *in; u8 *mb;
@@ -118,11 +125,12 @@ int wrun(Thr *t, int base)
     cell *q, *r; Glo **gl; Try *tr; Cat *k; Exn *e;
 #ifdef WFAST
     Fst s;
+    s.npc = 0;
 #endif
 
 frame:
     fr = t->fr + t->nf - 1; f = fr->f; in = f->in; fp = fr->fp;
-    pc = fr->pc; RMEM RGLO
+    pc = fr->pc; GETNR RMEM RGLO
 loop:
     for (;;) {
 #ifdef WFAST
@@ -133,9 +141,13 @@ loop:
         if (in->m->ntb) { s.tbe = in->tb[0]->e; s.tbn = in->tb[0]->n; }
         else s.tbn = 0;
         s.fst = fstore - 1; s.quant = t->quant; s.hi = whi << 31;
+        s.msn = ms > 4104 ? ms - 4104 : 0;
         wfast(&s);
         pc = s.pc; fp = s.fp; fr = s.fr; f = fr->f; t->quant = s.quant;
         t->nf = (int)(fr - t->fr) + 1;
+        if (!f->heat && pc == f->code && wjit(f)) {
+            s.npc = pc; s.nat = f->nat + 4; continue;
+        }
     }
 #endif
     ip = pc; op = (int)OPOF(*pc);
@@ -165,14 +177,14 @@ loop:
     ret:
         t->sp = fp;
         if (--t->nf == base) return R_OK;
-        fr--; f = fr->f; fp = fr->fp; pc = fr->pc;
+        fr--; f = fr->f; fp = fr->fp; pc = fr->pc; GETNR
         if (f->in != in) { in = f->in; RMEM RGLO }
         break;
     case O_CALL:
         fn = in->fn[U2(pc + 1)]; q = A(3); pc += 4;
     call:
         if (fn->host) {
-            fr->pc = pc; t->sp = q + fn->ty->pc;
+            SAVPC t->sp = q + fn->ty->pc;
             i = fn->host(t, fn, q);
             if (i == R_THROW) goto raise;
             if (i) return i;
@@ -183,7 +195,8 @@ loop:
         if (!fn->code && !wcomp(fn->in->m, fn->ix, fn)) TRAP(werr)
         if (t->nf == t->maxf || t->lim - q < fn->nloc + fn->maxst)
             TRAP(TSTK)
-        fr->pc = pc; fr++; t->nf++;
+        SAVPC if (fn->in != in) fr->nr = 0;
+        fr++; t->nf++;
         fr->f = f = fn; fr->fp = fp = q;
         for (q = fp + fn->ty->pc, r = fp + fn->nloc; q < r; ) *q++ = 0;
         pc = f->code;
@@ -203,7 +216,7 @@ loop:
         fn = in->fn[U2(pc + 1)]; q = A(4); pc += 6;
     rcall:                               /* in place of this frame */
         if (fn->host) {
-            fr->pc = pc; t->sp = q + fn->ty->pc; i = fn->host(t, fn, q);
+            SAVPC t->sp = q + fn->ty->pc; i = fn->host(t, fn, q);
             if (i == R_THROW) goto raise;
             if (i == R_BLOCK) TRAP("cannot wait in a tail call")
             if (i) return i;
@@ -214,7 +227,7 @@ loop:
         if (t->lim - fp < fn->nloc + fn->maxst + fn->ty->pc) TRAP(TSTK)
         for (r = fp, i = fn->ty->pc; i; i--) *r++ = *q++;
         while (r < fp + fn->nloc) *r++ = 0;
-        fr->f = fn; fr->pc = fn->code; goto frame;
+        fr->f = fn; fr->pc = fn->code; fr->nr = 0; goto frame;
     case O_SEL1: a = V(4) ? V(2) : V(3); V(1) = a; N(5)
     case O_SEL2:
         r = V(4) ? A(2) : A(3); a = r[0]; b = r[1];
@@ -225,7 +238,13 @@ loop:
     case O_GS2: r = A(1); q = gl[pc[2]]->v; q[0] = r[0]; q[1] = r[1]; N(3)
     case O_LOOP:
         pc++; if (--t->quant > 0) break;
-        fr->pc = pc; t->sp = fp + f->nloc + f->maxst; return R_YIELD;
+#ifdef WFAST
+        if (f->nat || (wheat && (f->heat /= 8) < 2 && wjit(f))) {
+            s.npc = pc; s.nat = wjres(f, pc);
+            if (!s.nat) s.npc = 0;
+        }
+#endif
+        SAVPC t->sp = fp + f->nloc + f->maxst; return R_YIELD;
 
     case O_LDA: b = 0; EA1(U2(pc + 2), 4) V(1) = G32(a); N(4)
     case O_STA: b = 0; EA1(U2(pc + 2), 4) b = V(1); P32(a, b); N(4)
@@ -507,17 +526,20 @@ loop:
         for (a = sp[0], b = sp[2]; b; b--) tb->e[a++] = sp[1];
         break;
     case O_ATOM:
-        fr->pc = pc + 3; t->sp = sp;
+        fr->pc = pc + 3; fr->nr = 0; t->sp = sp;
+#ifdef WFAST
+        if (s.npc == fr->pc) fr->nr = s.nat;
+#endif
         i = watom(t, in->mm[0], *pc, U2(pc + 1), &t->sp);
         if (i) return i;
         pc += 3; RMEM break;
     case O_THROW:
         fn = 0; b = U2(pc); pc += 2; sp -= in->tg[b]->ty->pc;
         t->sp = sp; t->exn = exnew(in->tg[b], sp);
-        fr->pc = pc; goto raise;
+        fr->pc = pc; fr->nr = 0; goto raise;
     case O_THREF:
         if (!*--sp) TRAP("null exception reference")
-        t->exn = *sp; fr->pc = pc;
+        t->exn = *sp; fr->pc = pc; fr->nr = 0;
     raise:                               /* t->exn; frames have their pc */
         e = exget(t->exn);
         for (; t->nf > base; t->nf--) {
@@ -532,7 +554,8 @@ loop:
                             for (b = 0; b < (u32)e->tag->ty->pc; b++)
                                 *sp++ = e->v[b];
                         if (k->kind & 1) *sp++ = t->exn;
-                        fr->pc = f->code + k->at; t->sp = sp; t->exn = 0;
+                        fr->pc = f->code + k->at; fr->nr = 0;
+                        t->sp = sp; t->exn = 0;
                         goto frame;
                     }
             }
@@ -565,6 +588,11 @@ int wenter(Thr *t, Fn *f, cell *a)
         f->ty->rc + 8) { t->msg = TSTK; return R_TRAP; }
     for (i = 0; i < f->ty->pc; i++) *q++ = a[i];
     fr = t->fr + t->nf++; fr->f = f; fr->fp = sp; fr->pc = f->code;
+    fr->nr = 0;
+#ifdef WFAST
+    if (wheat == 1) wjit(f);
+    if (f->nat) fr->nr = f->nat + 4;
+#endif
     while (q < sp + f->nloc) *q++ = 0;
     t->sp = q;
     return R_OK;

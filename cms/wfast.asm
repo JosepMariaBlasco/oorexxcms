@@ -163,6 +163,37 @@
          CLR   0,8
          BH    SLOW
          MEND
+         MACRO
+&L       PREP
+&L       LR    1,9
+         AH    1,0(,14)
+         ST    1,XNPC
+         LA    14,2(,14)
+         ST    14,XNAT
+         MEND
+         MACRO
+&L       PUSHF &N,&M               between two of WJIT: R3 the Fn
+&L       L     15,60(,3)           R4 its frame, R5 and R14: back
+         LTR   15,15
+         BZ    &M
+         L     2,XFR
+         C     2,XFRL
+         BE    &M
+         AR    4,7
+         L     0,XLIM
+         SR    0,4
+         C     0,48(,3)
+         BL    &M.2
+         ST    5,4(,2)
+         ST    14,12(,2)
+         LA    2,16(,2)
+         ST    2,XFR
+         ST    3,0(,2)
+         ST    4,8(,2)
+         LR    7,4
+         LR    9,15
+         B     6(,9)
+         MEND
 WFAST    CSECT
          ENTRY WFTAB,WHMV
          USING WFAST,15
@@ -187,7 +218,14 @@ WFAST    CSECT
          LA    1,LOW               then, all this in 31 bits:
          OR    1,2
          DC    X'0B01'             BSM 0,1, which a 370 has not
-LOW      NEXT  0
+LOW      DS    0H
+CNEXT    C     9,XNPC              does its code of the 370 go on here?
+         BE    RESNPC
+         NEXT  0
+RESNPC   L     14,XNAT
+RESUME   LR    9,14                R14: at H(the distance to its base)
+         SH    9,0(,14)
+         B     2(,14)
          DROP  13
          USING WFTAB,15
 WFTAB    L     15,=A(TAB-8)        what WCOMP and WEXEC need
@@ -225,6 +263,9 @@ BACK     DS    0H
          LM    14,12,12(13)
          SR    15,15
          BR    14
+         DS    0F
+         DC    Y(BAILN-WFAST,CEXIT-WFAST,CALLD-WFAST,CALLIN-WFAST)
+         DC    Y(NCOPY-WFAST,NFILL-WFAST,CALLJ-WFAST,RETD-WFAST)
          DC    A(WFAST)            for WFTAB: here,
          DC    A(OUT-WFAST)        those which go out,
 TAB      EQU   *                   and each one, by number: WOPS H
@@ -369,6 +410,49 @@ LOOP     OP    279
          ST    1,XQUANT
          NEXT  2
 * functions
+* from the code that WJIT makes: R9 is its base, R1 at H(units) for the
+* instruction which it leaves; or R9 is it, and R14 at H(its bytes) and
+* at where to come back
+BAILN    L     9,0(,9)
+         LH    2,0(,1)
+         N     2,FFFFF
+         AR    9,2
+         AR    9,2
+         B     SLOW
+CEXIT    PREP
+         B     SLOW
+* a call, to any; one to the same instance; and return, with
+* the value in its place already, and R1 as in BAILN
+CALLJ    LR    9,5
+         S     9,F8
+         B     CALLC
+CALLD    PUSHF 8,CALD
+CALD2    SR    4,7
+CALD     LR    9,5
+         S     9,F8
+         B     CALLC
+RETD     L     4,XFR
+         C     4,XFRB
+         BE    BAILN
+         S     4,F16
+         L     14,12(,4)
+         LTR   14,14
+         BZ    RETI
+         ST    4,XFR
+         L     7,8(,4)
+         B     RESUME
+RETI     L     5,0(,4)             to one which is interpreted
+         L     0,4(,5)
+         C     0,XIN
+         BNE   BAILN
+         ST    4,XFR
+         L     7,8(,4)
+         L     9,4(,4)
+         NEXT  0
+NCOPY    PREP
+         B     COPY
+NFILL    PREP
+         B     FILL
 CALL     OP    269
          L     2,2(,9)
          SLL   2,2
@@ -376,39 +460,57 @@ CALL     OP    269
          L     3,0(,2)             the Fn
          LH    4,6(,9)             the new frame
          LA    5,8(,9)             where to come back
+         SR    14,14               and R14, if it is to code of WJIT
 CALLC    L     15,12(,3)           compiled, and not of the host?
          LTR   15,15
-         BZ    SLOW
+         BZ    CSLOW
          L     0,4(,3)             the same instance?
          C     0,XIN
-         BNE   SLOW
+         BNE   CSLOW
          L     2,XFR
          C     2,XFRL              the last frame?
-         BE    SLOW
+         BE    CSLOW
          AR    4,7
          L     0,XLIM
          SR    0,4
          C     0,48(,3)            cells enough?
-         BL    SLOW
+         BL    CSLOW
          L     1,56(,3)            bytes of locals to clear, less 1
          LTR   1,1
          BM    CALLN
          C     1,F255
-         BH    SLOW
+         BH    CSLOW
+         LR    0,14
          L     14,52(,3)
          AR    14,4
          EX    1,CLEAR
+         LR    14,0
 CALLN    ST    5,4(,2)
-         LA    2,12(,2)
+         ST    14,12(,2)
+         LA    2,16(,2)
          ST    2,XFR
          ST    3,0(,2)
          ST    4,8(,2)
          LR    7,4
+         L     9,60(,3)            is there code of the 370?
+         LTR   9,9
+         BNZ   6(,9)
          LR    9,15
+         L     1,64(,3)            its calls, before there is
+         BCT   1,CALLO
+         ST    1,64(,3)
+         B     SLOW                now: WEXEC sees it
+CALLO    ST    1,64(,3)
          NEXT  0
+CSLOW    LTR   14,14
+         BZ    SLOW
+         ST    5,XNPC
+         ST    14,XNAT
+         B     SLOW
 CLEAR    XC    0(0,14),0(14)
 CALLI    OP    270
-         CLC   6(2,9),H0           table 0
+         SR    14,14
+CALLIN   CLC   6(2,9),H0           table 0
          BNE   SLOW
          GET   3,10
          CL    3,XTBN
@@ -428,13 +530,20 @@ CALLI    OP    270
          BNE   SLOW
          LH    4,8(,9)
          LA    5,12(,9)
-         B     CALLC
+         LTR   14,14
+         BZ    CALLC
+         L     0,4(,3)
+         C     0,XIN
+         BNE   CALLC
+         PUSHF 12,CALE
+CALE2    SR    4,7
+CALE     B     CALLC
 RET1     OP    267
          L     3,XFR
          C     3,XFRB              the first one?
          BE    SLOW
          LR    4,3
-         S     4,F12
+         S     4,F16
          L     5,0(,4)
          L     0,4(,5)
          C     0,XIN
@@ -447,14 +556,17 @@ RET0     OP    266
          C     3,XFRB
          BE    SLOW
          LR    4,3
-         S     4,F12
+         S     4,F16
          L     5,0(,4)
          L     0,4(,5)
          C     0,XIN
          BNE   SLOW
 RETC     ST    4,XFR
-         L     9,4(,4)
          L     7,8(,4)
+         L     14,12(,4)
+         LTR   14,14
+         BNZ   RESUME
+         L     9,4(,4)
          NEXT  0
 * memory: byte A is at A xor 3
 LDA      OP    280
@@ -662,17 +774,18 @@ COPE     BCTR  2,0
 COPT     LTR   2,5
          BZ    COPX
          BAL   14,BYUP
-COPX     NEXT  4
+COPX     LA    9,4(,9)
+         B     CNEXT
 COPM     MVC   0(0,1),0(15)
 COPB     LR    2,5                 all of it by bytes
          CLR   3,4
          BH    COPC
          BAL   14,BYUP
-         NEXT  4
+         B     COPX
 COPC     AR    3,5
          AR    4,5
          BAL   14,BYDN
-         NEXT  4
+         B     COPX
 COPD     AR    3,5
          AR    4,5
          LR    2,3
@@ -693,7 +806,7 @@ COPW     S     3,F4
 COPZ     LTR   2,5
          BZ    COPX
          BAL   14,BYDN
-         NEXT  4
+         B     COPX
 BYUP     LR    1,4                 R2 bytes, and D and S go on
          XR    1,10
          IC    0,0(1,6)
@@ -747,7 +860,7 @@ FILW     LR    1,5
 FILE     LTR   2,5
          BZ    COPX
 FILT     BAL   14,FIBY
-         NEXT  4
+         B     COPX
 FIBY     LR    1,3
          XR    1,10
          STC   4,0(1,6)
@@ -900,6 +1013,7 @@ F3       DC    F'3'
 F4       DC    F'4'
 F8       DC    F'8'
 F12      DC    F'12'
+F16      DC    F'16'
 F31      DC    F'31'
 F255     DC    F'255'
 FFFFF    DC    X'0000FFFF'
@@ -923,4 +1037,7 @@ XFST     DS    A
 XQUANT   DS    F
 XSAVE    DS    A
 XHI      DS    F                   0, or X'80000000'
+XMSN     DS    F                   R8 less 4096
+XNPC     DS    A                   at this one, one can go
+XNAT     DS    A                   to there
          END   WFAST

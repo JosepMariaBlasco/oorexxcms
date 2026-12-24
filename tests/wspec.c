@@ -172,7 +172,8 @@ int main(int argc, char **argv)
     static char fn[300];
     if (argc < 2) return 16;
 #if HI
-    whi = argc > 4 || getenv("WHI");     /* name type mode HI */
+    whi = (argc > 4 && argv[4][0] == 'H') || getenv("WHI");
+    if (argc > 5) wheat = atoi(argv[5]);  /* name type mode HI|LO 1 */
 #endif
     strcpy(fn, argv[1]);
     if (argc > 3) sprintf(fn, "%s %s %s", argv[1], argv[2], argv[3]);

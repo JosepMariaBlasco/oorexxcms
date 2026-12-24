@@ -45,10 +45,12 @@ int main(int argc, char **argv)
 {
     u8 *p; u32 n; Mod *m; Inst *in; Thr *t; int rc, e; Ext x; u32 i;
     if (argc > 1 && argv[1][0] == '(') {
-        char *q = argv[1] + 1, *z;
+        char *q = argv[1] + 1, *z; int i5 = 5;
         for (;;) {
             z = strchr(q, ')'); if (z) *z = 0;
-            wbinty(q); argc--; argv++;
+            if (memcmp(q, "HEAT=", (size_t)i5)) wbinty(q);
+            else wheat = atoi(q + 5);        /* 0: only interpret */
+            argc--; argv++;
             if (z || argc < 2) break;
             q = argv[1];
         }

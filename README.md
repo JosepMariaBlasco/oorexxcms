@@ -146,6 +146,12 @@ If there is none, as before. It works on a real VM/ESA 2.4: `results/2026-12-23-
   counter in storage. `wexec.c` does all of them too, and is the reference: WFAST leaves to it,
   with nothing done, whatever is not usual. It knows the layout of `Fst`, `Fn`, `Frame`,
   `Type` and `Glo` (`src/wasm.h`): change them together.
+- **What is called often becomes instructions of the 370** (`src/wjit.c`), since 24 December 2026: after
+  1,000 calls, or in a long loop, from our internal code. The frame in storage is always right, and
+  registers only keep copies of it: so anything unusual is left to WFAST or to `wexec.c`, at any
+  instruction. A function is in segments of 4 KB, which is what a base register reaches. 512 KB of code at
+  most on VM/370, and 4 MB in a later CMS. `WASM (HEAT=0) X` only interprets; `(HEAT=1)` makes all of it, at once: for tests.
+  REXXCPS goes 2.5 times as fast: `results/2026-12-24-speed.txt`.
 - **WebAssembly calls never use the C stack** (`src/wexec.c`): all the state of a
   thread is in a structure of its own.
 - **Pseudo-threads** (`src/wsched.c`): each thread runs a number of loops, and then the
@@ -165,6 +171,7 @@ If there is none, as before. It works on a real VM/ESA 2.4: `results/2026-12-23-
 | `src/wload.c`, `src/wcomp.c` | decoding; validation and translation |
 | `src/winst.c`, `src/wmem.c` | instances; memory and tables |
 | `src/wexec.c` | the interpreter |
+| `src/wjit.c` | from internal code to instructions of the 370; only CMS uses it |
 | `src/watom.c`, `src/wsched.c` | atomic operations; pseudo-threads |
 | `src/w64.c`, `src/wfloat.c` | arithmetic |
 | `src/wasi.c`, `src/wfile.c`, `src/wcmd.c` | WASI; files; commands |
@@ -196,11 +203,11 @@ python3 tests/spec2txt.py -c file.json             # scripts as cards
 GCC W64 (CSECT CMS PARM O2                         # and the others
 ASMAHL WFAST                                       # cms/wfast.asm, as WFAST ASSEMBLE
 GLOBAL TXTLIB GCCRES
-LOAD WSPEC W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WCMD WASI WFAST
+LOAD WSPEC W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WJIT WCODE WATOM WSCHED WFILE WCMD WASI WFAST
 GENMOD WSPEC
 WSPEC I32 SCRIPT A
 
-LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WCODE WATOM WSCHED WFILE WCMD WASI WFAST (ORIGIN 200000
+LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WJIT WCODE WATOM WSCHED WFILE WCMD WASI WFAST (ORIGIN 200000
 GENMOD WASM
 WASM HOLA
 ```
@@ -229,7 +236,7 @@ It is for WASM/CMS alone: the memory is in a section of ours. Always make it aga
 `src/wcomp.c` or `src/wops.h`: it has our internal code inside. What is asked for before `cmsSnapshot`
 (`wasmcms.cpp`) is always the same: nothing of the clock, the arguments or the files can be there.
 
-REXXCPS, 10 x 30, on Hercules: about 21,000 clauses per second (5,000 in the first version).
+REXXCPS, 10 x 30, on Hercules: about 46,000 clauses per second (5,000 in the first version).
 bREXX, native, about 61,000 by CPU time; it says half, because its clock runs at twice the
 speed: `results/2026-12-22-speed.txt`.
 

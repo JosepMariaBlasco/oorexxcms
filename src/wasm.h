@@ -43,7 +43,9 @@ struct Fn {
     Type *ty; Inst *in; u32 ix; u16 *code; u32 ncode;
     int nloc, maxst, ntr; Try *tr; Host host; void *ud; u32 id;
     int fsb, zo, zb;                     /* bytes: the frame; locals to */
-};                                       /* clear, from, and how many - 1 */
+                                         /* clear, from, and how many - 1 */
+    u8 *nat; int heat; u32 *res;         /* WJIT: its code; calls left */
+};
 /* SIZE is what the program sees; HAVE, what really exists: storage is
    asked for when it is touched, because in CMS there is no paging of
    what was never used that saves us from the 16 MB */
@@ -86,7 +88,8 @@ struct Inst {
     u8 *eldrop, *dadrop; u32 **elv;
 };
 
-typedef struct { Fn *f; u16 *pc; cell *fp; } Frame;
+typedef struct { Fn *f; u16 *pc; cell *fp;
+                 u8 *nr; } Frame;        /* NR: PC, in its code, or 0 */
 #define R_OK 0
 #define R_TRAP 1
 #define R_YIELD 2
@@ -110,6 +113,7 @@ typedef struct {
     u16 *pc; cell *fp; u8 *mb; u32 ms8; Frame *fr, *frb, *frl; cell *lim;
     Inst *in; Fn **fn; Glo **gl; Type *ty; u32 *tbe, tbn; Fn **fst;
     int quant; void *save; u32 hi;
+    u32 msn; u16 *npc; u8 *nat;          /* at NPC, one can go to NAT */
 } Fst;
 int wfast(Fst *x);
 /* in the code, an instruction is where WFAST has it: at V, with its
@@ -173,6 +177,11 @@ void whmv(u8 *d, u8 *s, u32 n, u32 l);
 #define HI 0
 #define whmv(d, s, n, l)
 #endif
+int wjit(Fn *f);                         /* to instructions of the 370 */
+u8 *wjres(Fn *f, u16 *pc);
+void wjend(void);
+extern u32 wjn, wjb;
+extern int wheat;                        /* WJIT: after how many calls */
 u8 *whget(u32 n);                        /* wfile: storage up there */
 void whput(u8 *p, u32 n);
 void whend(void);

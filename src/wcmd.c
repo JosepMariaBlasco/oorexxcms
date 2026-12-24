@@ -270,6 +270,9 @@ void wcmend(void)                        /* the last thing that is done */
 #endif
 #if HI
     whend();
+#ifdef WFAST
+    wjend();
+#endif
 #endif
 }
 static int tonly;

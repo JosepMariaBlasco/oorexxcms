@@ -7,8 +7,8 @@ set -e
 : "${CMSPY:?}"
 python3 -I "$CMSPY" "query reader all" | grep -q 'NO RDR FILES' || { echo 'The reader is not empty: PURGE READER ALL'; exit 1; }
 cd "$(dirname "$0")/.."; T=$(mktemp -d)
-F="w64 wfloat wload wcomp wmem winst wexec wcode watom wsched wfile wcmd wasi wmain wspec"
-O="w64 wfloat wload wcomp wmem winst wexec wcode watom wsched wfile wcmd wasi wfast"
+F="w64 wfloat wload wcomp wmem winst wexec wjit wcode watom wsched wfile wcmd wasi wmain wspec"
+O="w64 wfloat wload wcomp wmem winst wexec wjit wcode watom wsched wfile wcmd wasi wfast"
 python3 cms/cards.py "$T" src/*.c tests/wspec.c; cp cms/o2.parm cms/wfast.asm "$T"
 python3 cms/send.py $(for f in $F; do echo "$T/$f.c"; done) "$T/o2.parm" "$T/wfast.asm"
 python3 cms/send.py -b examples/hilos.wasm examples/hola.wasm examples/primos.wasm examples/trim.wasm

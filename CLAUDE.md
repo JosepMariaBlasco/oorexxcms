@@ -22,6 +22,10 @@ works on it; there is no chain of its own.
   structures of `wasm.h` and the numbers of `wops.h`: change them together. Linux does not run
   it: test on CMS (`tests/fuzz.py`, and the official tests with `spec2txt.py -c`).
 
+- `src/wjit.c` makes code of the 370 from the internal code: a new instruction goes in its `len`, or all of the
+  function is wrong; and it has the distances of `Fst` too. Test it with everything translated: `(HEAT=1)`,
+  `tests/esa/spec.py OUT WSPEC.text "HI 1"` and `"LO 1"`, and `tests/fuzz.py`.
+- A comment of `wfast.asm` that reaches column 72 is a continuation, and ASMAHL gives RC 8 and a wrong TEXT.
 - The file functions of the C library (`CMSfileOpen`, `CMScommand`…) make names capitals: use
   `wsvc202`.
 - **What the REXX of CMS does, ours does**: the user's rule for commands, the stack and names.
