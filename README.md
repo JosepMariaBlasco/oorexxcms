@@ -121,7 +121,7 @@ C library inside, and `kit/mkkit.py`, the kit. `wnewcm` (`src/wfile.c`) tells wh
 later one nothing is read from its tables.
 
 **The memory of the program over the 16 MB**, since 23 December 2026, if the machine has more
-than that: all that there is up there, up to 64 MB, but the last one (with 32 MB, 12 or so; before, 7). Only
+than that: all that there is up there, up to 256 MB, but the last one (with 32 MB, 12 or so; before, 7). Only
 the linear memory: the module, what it reads and its tables stay below, and all runs in 24 bits but `WFAST`
 and a few functions (`whmv`, `whl`, `whs`), which go to 31 and come back. So CMS is always called in 24
 bits. It is asked for with `GETMAIN`, `LOC=ANY` (`whget`, in `src/wfile.c`), and cleared as it is touched.

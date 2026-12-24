@@ -18,3 +18,7 @@ On VM/370 (no 31 bits there): the kit, the same; hola.rex T=0.11/0.14; REXXCPS 2
 
 What may be different on a real one: how much there is over the 16 MB (the nucleus of CMS takes a part),
 and the key of that storage.
+
+24 December: the machine of the user has 400 MB now (CP QUERY STORAGE). The most that we ask for is 256 MB,
+and not 64. On esa with 400 MB: 400,000 strings, and no error; with the 64 of before, 250,000. 500 programs
+of tests/fuzz.py, with 16 pages: the same on Linux and, but for the last 100, below; and all of them over the 16 MB.

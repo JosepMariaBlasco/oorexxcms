@@ -12,7 +12,7 @@ u32 wmaxm = BX ? 0x800000u : 0xFFFF0000u;
 int wonce;                               /* only the WASM command */
 u32 whi;
 #if HI
-#define HMAX 0x4000000u                  /* the most that we ask for */
+#define HMAX 0x10000000u                 /* the most that we ask for */
 #define HSTEP 0x100000u                  /* and what we leave */
 static Mem *hm;                          /* the one of the program */
 static u32 bb[1026];                     /* below: what is moved */
