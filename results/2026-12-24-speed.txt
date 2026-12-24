@@ -48,3 +48,27 @@ The same with (HEAT=0), only interpreted, at 13:51: 4,816, T=61.73/61.93. So the
 there, and COPY and FILL (and the memory over the 16 MB) made it 1.12 times as fast. By esa's count WJIT takes
 half of the instructions (824 million, not 1,728): there each one costs some 23 % more than those of WFAST; on VM/370, the same. Why, not
 known. It is not going to 31 bits and back: both do it as many times.
+
+What instructions cost (cms/jumps.asm), microseconds of CPU for 19,200,000, the second of two runs:
+                                  VM/370   the real VM/ESA (the user, 14:01)
+  add registers                   35,528    258,513
+  compare, jump not taken         41,844    194,384
+  jump, same page; add            87,330    302,928
+  test byte; compare storage      83,033    573,194
+  ICM; load address               63,516    409,320
+  load, 1 page, 64 pages          71,530  95,591     599,234  635,218
+  load and store, 1 page, 64      98,511  99,739     586,499  625,408
+  load and jump, 1 page          111,795    462,610
+  load and jump, 2, 4, 16, 64    143,000 to 145,000   1,253,790 to 1,307,442
+There, a jump to another page costs some 83 ns more, as much as three loads; how many pages, it does not matter.
+
+It is not why the code of WJIT costs more for each instruction than WFAST: that one changes of page less (34.6
+million times; WFAST, which has three pages, 54.7). With these prices, and what esa counts, for REXXCPS 10 x 30:
+                        only interpreted     WJIT
+  storage (L, ST, LH)     934 M   28.9 s    467 M   14.5 s
+  the other ones          740 M    9.7 s    358 M    4.9 s
+  changes of page          55 M    4.5 s     35 M    2.9 s
+  in all                           43.2 s            22.1 s
+  measured                         61.7 s            36.2 s
+So 18 and 14 s are not explained: the prices are of small loops, and a program is not one. Not known.
+What to do with it: fewer storage accesses first; then, calls that do not go through WFAST (21 million changes).
