@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """A random program for the instructions of WFAST, which the tests on Linux do not touch.
-Usage: fuzz.py SEED > x.wat; wat2wasm x.wat. It must write the same on CMS (send.py -b,
-READCARD, WASM X), with the interpreter on Linux and with Wasmtime."""
+Usage: fuzz.py SEED [PAGES] > x.wat; wat2wasm x.wat. It must write the same on CMS (send.py -b,
+READCARD, WASM X), with the interpreter on Linux and with Wasmtime.
+With 8 pages or more, on esa or in a later CMS, the memory goes over the 16 MB."""
 import random,sys
 random.seed(int(sys.argv[1])); r=random
 K=[0,1,-1,2,3,7,8,31,32,33,100,255,256,-128,127,32767,-32768,-32767,65535,65536,2147483647,-2147483648,-65536,12345678]
@@ -37,7 +38,7 @@ def st(d):
     if x<.8: return '(if %s (then %s) (else %s))'%(ex(2),st(d-1),st(d-1))
     if x<.9: return '(block (br_if 0 %s) %s)'%(ex(2),st(d-1))
     return '(block (block (block (br_table 0 1 2 1 %s)) %s (br 1)) %s)'%(ex(2),st(d-1),st(d-1))
-o=['(module (import "wasi_snapshot_preview1" "fd_write" (func $w (param i32 i32 i32 i32) (result i32)))','(memory (export "memory") 2)(global (mut i32) (i32.const 5))(global (mut i32) (i32.const -9))(table funcref (elem $f0 $f1 $f2 $f3))(type $t (func (param i32 i32) (result i32)))']
+o=['(module (import "wasi_snapshot_preview1" "fd_write" (func $w (param i32 i32 i32 i32) (result i32)))','(memory (export "memory") %s)(global (mut i32) (i32.const 5))(global (mut i32) (i32.const -9))(table funcref (elem $f0 $f1 $f2 $f3))(type $t (func (param i32 i32) (result i32)))'%(sys.argv+['2'])[2]]
 for i in range(3): o.append('(func $g%d (param i32 i32) (result i32) (local i32 i32) (local.set 2 (i32.add (local.get 0) (local.get 3))) (i32.%s (local.get 2) (local.get 1)))'%(i,r.choice(B)))
 NF=24
 for i in range(NF): o.append('(func $f%d (param i32 i32) (result i32) (local i32 i32 i32 i32)\n %s\n %s)'%(i,'\n '.join(st(2) for _ in range(14)),ex(3)))

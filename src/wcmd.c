@@ -81,14 +81,17 @@ static int skey(int k)                   /* the storage key; the old one */
    there it takes what a command leaves, as lines in the stack, and not from
    below us, where it would not let WASM be loaded again. If there is an
    abend, CMS takes our pages back. DMSFREE does not go below LOCCNT, the
-   end of the last program loaded; it and DMSFRET can write at the
+   end of the last program loaded, nor below MAINHIGH, the end of what
+   GETMAIN gave, which after LOAD and GENMOD is our own end: where we are
+   nobody else has anything. DMSFREE and DMSFRET can write at the
    beginning of a block, which here is our first instructions. MODLO and
    MODHI: where we are, FRSTLOC and LASTLOC when WASM starts */
 #define FREELOWE 0x514
 #define LOCCNT 0x574
+#define MAINHIGH 0x510
 static u32 modlo, modhi, fen;            /* FEN: how much we have */
-static void loccnt(u32 v)
-{ int o = skey(0); NW(LOCCNT) = v; skey(o); }
+static void nucset(u32 a, u32 v)
+{ int o = skey(0); NW(a) = v; skey(o); }
 /* N bytes at AT, which is where what is free ends. DMSFREE looks first in
    its list, where there may be holes as big: we take them, and give them
    back when we have ours */
@@ -107,13 +110,15 @@ static u8 *wsat(u8 *at, u32 n)
 static void fence(void)
 {
     char b[64]; u32 lo = modlo & ~4095u, hi = (modhi + 4095) & ~4095u;
-    u32 f = NW(FREELOWE); u8 *p = 0;
+    u32 f = NW(FREELOWE), g = NW(MAINHIGH); u8 *p = 0;
     if (wnewcm()) return;                /* there CMS does know it */
     if (fen || lo < 0x30000 || f < hi) return;
-    memcpy(b, (char *)lo, 64); loccnt(0x20000);
+    memcpy(b, (char *)lo, 64); nucset(LOCCNT, 0x20000);
+    if (g > lo && g <= hi) nucset(MAINHIGH, lo);
     if (f > hi) p = wsat((u8 *)hi, f - hi);    /* first what is over us */
     if ((f == hi || p) && wsat((u8 *)lo, hi - lo)) fen = hi - lo;
     if (p) wsput(p, f - hi);
+    if (!fen) nucset(MAINHIGH, g);
     memcpy((char *)lo, b, 64);
 }
 static void unfenc(void)
