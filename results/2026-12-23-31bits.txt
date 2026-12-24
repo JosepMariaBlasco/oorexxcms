@@ -1,6 +1,6 @@
 The linear memory over the 16 MB, in 31 bits, 23 December 2026. An idea of the user.
 
-Tested with tests/esa/esa.c, not yet on a real VM/ESA: a S/390 in problem state, with AMODE 24 and 31 and
+It works on a real VM/ESA (at the end). Tested before with tests/esa/esa.c: a S/390 in problem state, with AMODE 24 and 31 and
 the services of a later CMS that WASM calls (files, terminal, stack, DMSFREE, GETMAIN by SVC 120). It runs
 the TEXT which GCC 3.2.3 made on VM/370, and stops at an address which is not ours, at SVC 202, SVC 203
 or DIAGNOSE in 31 bits, and says what was not given back. It is not CMS: where the nucleus is, and what
@@ -22,3 +22,8 @@ and the key of that storage.
 24 December: the machine of the user has 400 MB now (CP QUERY STORAGE). The most that we ask for is 256 MB,
 and not 64. On esa with 400 MB: 400,000 strings, and no error; with the 64 of before, 250,000. 500 programs
 of tests/fuzz.py, with 16 pages: the same on Linux, below the 16 MB and over them.
+
+On the real VM/ESA 2.4 (CMS level 15), run by the user on 24 December, 11:29, kit/wasm31.exec, STORAGE = 0032M:
+hola.wasm and hola.rex, right; cabe.rex, more than 25,000 strings and fewer than 30,000, and Error 5, as it
+must be. Below the 16 MB they are 15,250 at most, so the memory was over them. On esa, 9 MB give 24,000, 10 MB
+28,250 and 11 MB 32,750: CMS gave 10 MB, and it was not the 12 of our bench. Not yet: with 400 MB.

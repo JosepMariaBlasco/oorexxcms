@@ -121,11 +121,11 @@ C library inside, and `kit/mkkit.py`, the kit. `wnewcm` (`src/wfile.c`) tells wh
 later one nothing is read from its tables.
 
 **The memory of the program over the 16 MB**, since 23 December 2026, if the machine has more
-than that: all that there is up there, up to 256 MB, but the last one (with 32 MB, 12 or so; before, 7). Only
+than that: all that there is up there, up to 256 MB, but the last one (with 32 MB, some 10; before, 7). Only
 the linear memory: the module, what it reads and its tables stay below, and all runs in 24 bits but `WFAST`
 and a few functions (`whmv`, `whl`, `whs`), which go to 31 and come back. So CMS is always called in 24
 bits. It is asked for with `GETMAIN`, `LOC=ANY` (`whget`, in `src/wfile.c`), and cleared as it is touched.
-If there is none, as before. **Not tried yet on a real one**: `results/2026-12-23-31bits.txt`.
+If there is none, as before. It works on a real VM/ESA 2.4: `results/2026-12-23-31bits.txt`.
 `tests/esa/` is what it was tested with: a small S/390 with the calls to CMS that WASM makes.
 
 ## Design

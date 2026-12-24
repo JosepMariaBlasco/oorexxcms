@@ -34,7 +34,7 @@ static u32 lowlo=0x20000,lowhi=0xE00000,hilo=0x1300000,modlo,modhi;
 static u32 getst(u32 n,int hi,int gm){
   u32 lo=hi?hilo:lowlo,to=hi?MS:lowhi,a; int i; n=(n+7)&~7u; if(!n||n>to-lo) return 0;
   if(gm) n=(n+4095)&~4095u;
-  for(a=(to-n)&~7u;a>=lo;){ if(gm)a&=~4095u; if(!hi&&a<modhi&&modlo<a+n){a=modlo-n;continue;}
+  for(a=(to-n)&~7u;a>=lo;){ if(gm)a&=~4095u; if(!hi&&a<modhi&&modlo<a+n){if(n+lo>modlo)return 0;a=modlo-n;continue;}
     i=hit(a,n); if(i<0){B[nb].a=a;B[nb].n=n;B[nb++].gm=gm;
       for(i=a>>12;i<=(int)((a+n-1)>>12);i++) ok[i]=1; memset(M+a,0xA7,n); return a;}
     if(B[i].a<n+lo) return 0; a=(B[i].a-n)&~7u; }
