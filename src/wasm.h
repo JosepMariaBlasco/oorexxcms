@@ -166,6 +166,7 @@ void mcopy(Mem *m, u32 d, Mem *q, u32 s, u32 n);
    WHI is not 0, and only these see it, and WFAST: all the rest runs, and
    calls CMS, in 24 bits. WHTEST: the same on Linux, to test it */
 extern u32 whi;
+extern u32 wmemk;                        /* wmem: MEM= */
 #ifdef WFAST
 #define HI 1
 void whmv(u8 *d, u8 *s, u32 n, u32 l);   /* MVCL; L: of S, and filling */

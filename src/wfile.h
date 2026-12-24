@@ -50,7 +50,9 @@ int wispth(char *id);                    /* a path can say it: HOLA REX */
 u8 *wsget(u32 n);                        /* storage of CMS */
 void wsput(u8 *p, u32 n);
 void wcmend(void);
+u32 wfree(void);                         /* CMS: free over us */
 int wsvc202(char *pl, char **ep, int how);
 int wnewcm(void);                        /* CMS is later than VM/370 */
 u8 *wfmod(char *name, u32 *len);         /* a module: NAME WASM */
 void wfmend(void); void wfmcut(u32 n);
+int wfimg(Mem *q);                       /* its memory, if it is apart */

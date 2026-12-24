@@ -1,0 +1,28 @@
+More memory for a program on VM/370, 24 December 2026. The user asked if the memory over the 16 MB, which a later
+CMS has, could be had there. No: a System/370 has addresses of 24 bits, and no BSM. But the 7 MB were our own limit.
+
+VM/370 CE V1R1.2, Hercules 3.13 (Linux), the machine of 15360K of CMSUSER; ooRexx with the snapshot.
+
+What was in the way: rexx.wasm was read whole, 3.1 MB, and 1.4 of them are the memory of the snapshot, which was
+there twice while it was copied. Now that section is read from the disk straight to its place. And the program
+gets what is free but LEFT, and not always 7 MB.
+
+  LEFT, KB              memory, KB   strings of 100   the longest text file read, KB
+  before (7 MB)              7,168           15,250     640
+  2,048                      7,680           17,250     720
+  1,536  (this is it)        8,192           19,500     560
+  1,024                      8,704           21,750     160 (before the change in room, src/wfile.c)
+  (MEM=15), LEAST 768   8,960, counted     21,750     not measured
+  (MEM=6)                    6,144      not measured  1,280
+A machine of 16384K: 8,064 KB with LEFT 2,048, so only 384 KB more.
+The files were made in steps of 80 KB (lines of 79). One that grows needs its old and its new buffer at once.
+
+How much is free is counted from FREELOWE, MAINHIGH and LOCCNT (wfree, src/wcmd.c), and not asked for: DMSFREE
+types DMSFRE159T each time that it says no, malloc does not come back, and GETMAIN gives the place where WASM is, if
+another module ran before (CMS does not know that we are there): then, a protection exception.
+
+REXXCPS 10 x 30, T=, turn about: before 7.06 6.94 7.77 7.28; now 7.46 7.07 6.51 6.66: the same. hola.rex, the same.
+11 programs give the same output as before. Official tests: 27,289, and 799 of 808, on x86-64 (sanitizers), over the
+16 MB (WHTEST), s390x, and tests/esa with (HEAT=1), over and below. On esa, 16 and 32 MB: 9 programs, the same; strings,
+15,250 and 38,250, as before: a later CMS reads the snapshot so too, and has the same memory. Not tried on a real
+one, nor the official tests inside VM/370, nor fuzz.py (no instruction has changed).

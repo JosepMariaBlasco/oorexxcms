@@ -498,6 +498,10 @@ static int room(Node *d, u32 n)
     u8 *p; u32 c;
     if (n <= d->cap) return 1;
     c = d->cap + (d->cap >> 1); if (c < n) c = n;
+#if CMS
+    /* the old one and the new one are there at once: if not so much */
+    if (c >= BIGB && !wnewcm() && c > wfree()) c = n + 0x8000u;
+#endif
     c = (c + 4095) & ~4095u;
     p = balloc(d, c); if (!p) return 0;
     d->b = p; d->cap = c; return 1;
@@ -769,13 +773,100 @@ int wflist(int fd)
 /* all of NAME WASM. It is ours until the end: then, wfmend */
 #if CMS
 static u8 *mb; static u32 mcap;
+/* A snapshot ends with the memory, 1.4 MB. It is not read with the module,
+   but later, to its place: both together were what left the program less.
+   Only in files of cards. IOFF: where that section is; 0, none */
+static u32 ioff, isz, iat, ibn; static char iid[20]; static u8 *ib;
+#define IRECS 768u
+static int cards(u8 *b, u32 r, u32 n)    /* N of them from R, 0 the first */
+{
+    if (r >= isz) return 0;
+    if (n > isz - r) n = isz - r;
+    rf.buffer = (char *)b; rf.recordNum = (short)(r + 1);
+    rf.numRecords = (short)n;
+    return sread((char *)b, n * 80) == (int)(n * 80) ? (int)n : 0;
+}
+static u32 wleb(u8 *p, u32 *i)
+{
+    u32 v = 0; int s = 0;
+    do { v |= (u32)(p[*i] & 127) << s; s += 7; }
+    while (p[(*i)++] & 128 && s < 35);
+    return v;
+}
+static u32 findim(void)
+{
+    static u8 nm[] = { 13,119,97,115,109,99,109,115,46,105,109,97,103,101 };
+    u8 b[160]; u32 i = 8, j, k, n = isz * 80, at = 0;
+    if (sropen(iid, (char *)b, 80)) return 0;
+    while (i < n - 80 && cards(b, i / 80, 2)) {
+        j = i % 80 + 1; k = wleb(b, &j);
+        if (!b[i % 80]) {
+            if (!k) break;
+            if (!differ((char *)b + j, (char *)nm, 14)) { at = i; break; }
+        }
+        j += i - i % 80; if (k > n - j) break;
+        i = j + k;
+    }
+    sclose(); return at;
+}
+static int more(u8 *d, u32 n)            /* the next N bytes, to D */
+{
+    u32 k, r;
+    for (; n; n -= k, iat += k) {
+        r = iat % (IRECS * 80);
+        if (!r || !ibn) {
+            ibn = 80 * (u32)cards(ib, (iat - r) / 80, IRECS);
+        }
+        if (r >= ibn) return 0;
+        k = ibn - r; if (k > n) k = n;
+        if (whi) whmv(d, ib + r, k, k); else memcpy(d, ib + r, k);
+        if (d) d += k;
+    }
+    return 1;
+}
+/* the memory, from the file. As wimage does: 0 if it is not right */
+int wfimg(Mem *q)
+{
+    u8 b[4], *t; u32 n, i, a, l, w = whi; int ok = 0;
+    if (!ioff) return 1;
+    ib = (u8 *)malloc(IRECS * 80); if (!ib) return 0;
+    iat = ioff; ibn = 0;
+    if (!sropen(iid, (char *)ib, 80)) {
+        whi = 0;                         /* these come here, below */
+        ok = more(b, 1);
+        while (ok && (ok = more(b, 1)) && b[0] & 128) ;
+        for (i = 0; ok && i < 14; i++) ok = more(b, 1);
+        ok = ok && more(b, 4); n = ok ? g32le(b) : 0;
+        t = n && n < 100000u ? (u8 *)malloc(n * 8) : 0;
+        ok = t && more(t, n * 8); whi = w;
+        for (i = 0; ok && i < n; i++) {
+            a = g32le(t + i * 8); l = g32le(t + i * 8 + 4);
+            ok = !((a | l) & 3) && INMEM(q, a, l) && mneed(q, a + l) &&
+                more(q->d + a, l);
+        }
+        if (t) free(t);
+        sclose();
+    }
+    free(ib); ioff = 0; return ok;
+}
 u8 *wfmod(char *name, u32 *len)
 {
-    char id[20]; Node *d; int i; u8 *p;
+    char id[20]; Node *d; int i; u8 *p; Finfo f;
     memset(id, ' ', 18); memcpy(id + 8, "WASM    *", 9); id[18] = 0;
     for (i = 0; i < 8 && name[i]; i++) id[i] = (char)wup(name[i]);
-    if (look(id, &d, 1)) return 0;
-    p = d->b; *len = d->len; kept = 0;
+    ioff = 0;
+    if (!sstat(id, &f) && f.fmt == 'F' && f.lrecl == 80) {
+        memcpy(iid, id, 19); isz = f.recs; ioff = findim();
+    }
+    if (ioff) {
+        d = (Node *)calloc(1, sizeof(Node)); if (!d) return 0;
+        memcpy(d->id, id, 19); d->bin = 1; f.recs = (ioff + 79) / 80;
+        if (load(d, &f, 0)) return 0;
+        p = d->b; *len = ioff;
+    } else {
+        if (look(id, &d, 1)) return 0;
+        p = d->b; *len = d->len; kept = 0;
+    }
     if (d->big) { mb = p; mcap = d->cap; }
     free(d); return p;
 }

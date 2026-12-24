@@ -92,6 +92,16 @@ static int skey(int k)                   /* the storage key; the old one */
 static u32 modlo, modhi, fen;            /* FEN: how much we have */
 static void nucset(u32 a, u32 v)
 { int o = skey(0); NW(a) = v; skey(o); }
+/* what is free over us, in one piece. It is counted, and not asked for:
+   DMSFREE types a message when it says no, malloc does not come back, and
+   GETMAIN gives the place where we are, if another module ran before */
+u32 wfree(void)
+{
+    u32 a = modhi, f = NW(FREELOWE);
+    if (NW(MAINHIGH) > a) a = NW(MAINHIGH);
+    if (NW(LOCCNT) > a) a = NW(LOCCNT);
+    return f > a ? f - a : 0;
+}
 /* N bytes at AT, which is where what is free ends. DMSFREE looks first in
    its list, where there may be holes as big: we take them, and give them
    back when we have ours */

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "wasm.h"
+#include "wfile.h"
 #include "wread.h"
 Fn **fstore; u32 nfst; static u32 mfst;
 static void regfn(Fn *f)
@@ -185,6 +186,10 @@ Inst *winst(Mod *m, Resolve res, Thr *th, int *rc)
     }
     if (m->img && (!m->nmm || !wimage(m, in->mm[0])))
         rbad("the image of the memory is not right");
+#if ('A' & 255) == 0xC1
+    if (m->nmm && !wfimg(in->mm[0]))
+        rbad("the image of the memory is not right");
+#endif
     memcpy(&rjb, &old, sizeof old);
     if (m->start >= 0) {
         if (wcall(th, in->fn[m->start], 0, 0)) { werr = th->msg; return 0; }

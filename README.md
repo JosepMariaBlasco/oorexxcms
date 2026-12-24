@@ -109,7 +109,10 @@ VM/ESA (CMS level 15), `results/2026-12-23-native.txt`. The environments are:
   a file (`Prueba DATA A1`); and `stack_low`: 1 if less than a quarter
   of the thread's frames or cells is left.
 
-In CMS a big program gets 7 MB for its memory at once (`src/wmem.c`): no more, but in a later CMS (below).
+In CMS a big program gets its memory at once, and no more later (`src/wmem.c`). On VM/370, since 24
+December 2026: what is free but 1.5 MB, which is for files and code. That is 8 MB for ooRexx, in a machine of 15.
+`WASM (MEM=n) NAME` gives n MB at most: `(MEM=15)`, all that can be, some 8.7 MB for ooRexx; `(MEM=6)`, less for the
+program, and text files of up to 1.2 MB, not 560 KB. `results/2026-12-24-memory.txt`. In a later CMS, below.
 
 ## A later CMS (VM/ESA)
 
@@ -232,6 +235,7 @@ WASM REXX HOLA.REX
 **Starting.** `oorexx/snapshot.sh WORKDIR OUT.wasm` makes from both one `rexx.wasm` that begins where
 ooRexx has already read its image and put right the addresses in it, and which has 1,700 functions already
 translated: `rexx.img` is not needed, and to start takes a tenth (`results/2026-12-23-start.txt`).
+In a file of cards (F 80) that memory, the last section, is read straight to its place (`wfimg`, in `src/wfile.c`).
 It is for WASM/CMS alone: the memory is in a section of ours. Always make it again after a change in
 `src/wcomp.c` or `src/wops.h`: it has our internal code inside. What is asked for before `cmsSnapshot`
 (`wasmcms.cpp`) is always the same: nothing of the clock, the arguments or the files can be there.

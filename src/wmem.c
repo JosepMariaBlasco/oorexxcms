@@ -3,12 +3,32 @@
 #include <string.h>
 #include "wasm.h"
 #include "wread.h"
+#include "wfile.h"
 #define CHUNK 0x10000u
 u32 wmaxm = BX ? 0x800000u : 0xFFFF0000u;
 /* in CMS a big program gets all it will ever have at once: to grow is
-   to copy, and the old and the new do not fit together */
+   to copy, and the old and the new do not fit together. ALL: that, in a
+   later CMS. On VM/370, what is free but LEFT, which is for files, tables
+   and code. MEM=n, in MB, is the most; then only LEAST is sure to be left */
 #define BIG 8                            /* pages */
 #define ALL 0x700000u
+#define LEFT 0x180000u
+#define LEAST 0xC0000u
+static u32 wall = ALL;
+u32 wmemk;                               /* MEM=: the most; 0, any */
+#if ('A' & 255) == 0xC1
+/* how much a program can have, of the MAX pages that it may want */
+static u32 most(u32 max)
+{
+    u32 top = 0xF00000u, c, l;
+    if (wmemk && wmemk < 15) top = wmemk << 20;
+    if (max < top >> 16) top = max << 16;
+    if (wnewcm()) return top < ALL ? top : ALL;
+    c = wfree(); l = wmemk ? LEAST : LEFT;
+    c = c > l ? (c - l) & ~(CHUNK - 1) : 0;
+    return c < top ? c : top;
+}
+#endif
 int wonce;                               /* only the WASM command */
 u32 whi;
 #if HI
@@ -57,10 +77,11 @@ int mneed(Mem *m, u32 end)
     }
 #endif
 #if ('A' & 255) == 0xC1
-    if (wonce && !m->have && m->pages >= BIG && end <= ALL) {
-        m->d = (u8 *)malloc(ALL); if (!m->d) return 0;
-        memset(m->d, 0, ALL); m->fix = 1;
-        m->have = m->size < ALL ? m->size : ALL; return end <= m->have;
+    if (wonce && !m->have && !m->fix && m->pages >= BIG) {
+        wall = most(m->max); m->fix = 1; if (end > wall) return 0;
+        m->d = (u8 *)malloc(wall); if (!m->d) return 0;
+        memset(m->d, 0, wall);
+        m->have = m->size < wall ? m->size : wall; return end <= m->have;
     }
 #endif
     if (m->fix) return 0;
@@ -94,7 +115,7 @@ u32 mgrow(Mem *m, u32 n)
     u32 old = m->pages;
     if (n > 65535u - old || (m->max != NOMAX && n > m->max - old))
         return 0xFFFFFFFFu;
-    if (m->fix && old + n > (m->cap ? m->cap : ALL) >> 16) return 0xFFFFFFFFu;
+    if (m->fix && old + n > (m->cap ? m->cap : wall) >> 16) return 0xFFFFFFFFu;
     m->pages = old + n; m->size = m->pages << 16;
     if (m->fix && !m->cap) m->have = m->size;    /* never more than that */
     return old;
