@@ -19,11 +19,11 @@ On VM/370 (no 31 bits there): the kit, the same; hola.rex T=0.11/0.14; REXXCPS 2
 What may be different on a real one: how much there is over the 16 MB (the nucleus of CMS takes a part),
 and the key of that storage.
 
-24 December: the machine of the user has 400 MB now (CP QUERY STORAGE). The most that we ask for is 256 MB,
-and not 64. On esa with 400 MB: 400,000 strings, and no error; with the 64 of before, 250,000. 500 programs
+24 December: the most that we ask for is 256 MB, and not 64. (CP QUERY STORAGE says 400 MB there, but that is
+the real storage of the system; QUERY VIRTUAL STORAGE, 32 MB, is that of the virtual machine: 64 at most.) On esa with 400 MB: 400,000 strings, and no error; with the 64 of before, 250,000. 500 programs
 of tests/fuzz.py, with 16 pages: the same on Linux, below the 16 MB and over them.
 
 On the real VM/ESA 2.4 (CMS level 15), run by the user on 24 December, 11:29, kit/wasm31.exec, STORAGE = 0032M:
 hola.wasm and hola.rex, right; cabe.rex, more than 25,000 strings and fewer than 30,000, and Error 5, as it
 must be. Below the 16 MB they are 15,250 at most, so the memory was over them. On esa, 9 MB give 24,000, 10 MB
-28,250 and 11 MB 32,750: CMS gave 10 MB, and it was not the 12 of our bench. Not yet: with 400 MB.
+28,250 and 11 MB 32,750: CMS gave 10 MB, and it was not the 12 of our bench. Again at 11:47, the same: T=38.04/38.19. Not yet: with 64 MB.
