@@ -39,3 +39,8 @@ Linux. 16 programs of tests/oorexx, translated after 1, 20 and 1,000 calls: the 
 What is left, of the 818: 445 are code of WJIT; some 215, calls (call_indirect, 46 each; call, 24; return, 13);
 60, to translate. Nothing there gives more than some units per cent by itself. What would: results which nobody
 reads again are stored in the frame (one instruction of each four, more or less; not counted).
+
+On the real VM/ESA 2.4 (CMS level 15), run by the user at 13:46, REXXCPS 10 x 30: 8,471 clauses per second,
+T=36.17/36.32. On 23 December, 4,292; the native REXX, 25,037 (2026-12-23-cms15.txt). So 1.97 times as fast,
+and the native one is 3.0 times as fast as ours; it was 5.8. One run. esa counts 818 million instructions for
+this: some 23 million per second there, by CPU.
