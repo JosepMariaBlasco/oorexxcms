@@ -26,4 +26,5 @@ of tests/fuzz.py, with 16 pages: the same on Linux, below the 16 MB and over the
 On the real VM/ESA 2.4 (CMS level 15), run by the user on 24 December, 11:29, kit/wasm31.exec, STORAGE = 0032M:
 hola.wasm and hola.rex, right; cabe.rex, more than 25,000 strings and fewer than 30,000, and Error 5, as it
 must be. Below the 16 MB they are 15,250 at most, so the memory was over them. On esa, 9 MB give 24,000, 10 MB
-28,250 and 11 MB 32,750: CMS gave 10 MB, and it was not the 12 of our bench. Again at 11:47, the same: T=38.04/38.19. Not yet: with 64 MB.
+28,250 and 11 MB 32,750: CMS gave 10 MB, and it was not the 12 of our bench. Again at 11:47, the same: T=38.04/38.19. 
+With DEFINE STORAGE 64M, at 12:09: the 30,000, "All of them fit", T=36.28/36.43.
