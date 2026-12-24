@@ -114,6 +114,7 @@ typedef struct {
     Inst *in; Fn **fn; Glo **gl; Type *ty; u32 *tbe, tbn; Fn **fst;
     int quant; void *save; u32 hi;
     u32 msn; u16 *npc; u8 *nat;          /* at NPC, one can go to NAT */
+    u32 ret;                             /* it is a return, value and all */
 } Fst;
 int wfast(Fst *x);
 /* in the code, an instruction is where WFAST has it: at V, with its

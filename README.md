@@ -147,9 +147,9 @@ If there is none, as before. It works on a real VM/ESA 2.4: `results/2026-12-23-
   with nothing done, whatever is not usual. It knows the layout of `Fst`, `Fn`, `Frame`,
   `Type` and `Glo` (`src/wasm.h`): change them together.
 - **What is called often becomes instructions of the 370** (`src/wjit.c`), since 24 December 2026: after
-  1,000 calls, or in a long loop, from our internal code. The frame in storage is always right, and
-  registers only keep copies of it: so anything unusual is left to WFAST or to `wexec.c`, at any
-  instruction. A function is in segments of 4 KB, which is what a base register reaches. 512 KB of code at
+  1,000 calls, or in a long loop, from our internal code. Registers keep the cells of the frame, and what is new in them is
+  stored only if somebody will read it (`lives`). Anything unusual is left to WFAST or to `wexec.c`, at any
+  instruction: the exit stores before what is not yet in the frame. A function is in segments of 4 KB, which is what a base register reaches. 512 KB of code at
   most on VM/370, and 4 MB in a later CMS. `WASM (HEAT=0) X` only interprets; `(HEAT=1)` makes all of it, at once: for tests.
   REXXCPS goes 2.5 times as fast: `results/2026-12-24-speed.txt`.
 - **WebAssembly calls never use the C stack** (`src/wexec.c`): all the state of a

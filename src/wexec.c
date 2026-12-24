@@ -142,9 +142,10 @@ loop:
         else s.tbn = 0;
         s.fst = fstore - 1; s.quant = t->quant; s.hi = whi << 31;
         s.msn = ms > 4104 ? ms - 4104 : 0;
-        wfast(&s);
+        s.ret = 0; wfast(&s);
         pc = s.pc; fp = s.fp; fr = s.fr; f = fr->f; t->quant = s.quant;
         t->nf = (int)(fr - t->fr) + 1;
+        if (s.ret) goto ret;
         if (!f->heat && pc == f->code && wjit(f)) {
             s.npc = pc; s.nat = f->nat + 4; continue;
         }

@@ -266,6 +266,7 @@ BACK     DS    0H
          DS    0F
          DC    Y(BAILN-WFAST,CEXIT-WFAST,CALLD-WFAST,CALLIN-WFAST)
          DC    Y(NCOPY-WFAST,NFILL-WFAST,CALLJ-WFAST,RETD-WFAST)
+         DC    Y(CALD-WFAST,CALD2-WFAST,RETB-WFAST,RETI-WFAST)
          DC    A(WFAST)            for WFTAB: here,
          DC    A(OUT-WFAST)        those which go out,
 TAB      EQU   *                   and each one, by number: WOPS H
@@ -433,7 +434,7 @@ CALD     LR    9,5
          B     CALLC
 RETD     L     4,XFR
          C     4,XFRB
-         BE    BAILN
+         BE    RETB
          S     4,F16
          L     14,12(,4)
          LTR   14,14
@@ -441,10 +442,12 @@ RETD     L     4,XFR
          ST    4,XFR
          L     7,8(,4)
          B     RESUME
+RETB     MVI   XRET+3,1            WEXEC returns; the value is there
+         B     BAILN
 RETI     L     5,0(,4)             to one which is interpreted
          L     0,4(,5)
          C     0,XIN
-         BNE   BAILN
+         BNE   RETB
          ST    4,XFR
          L     7,8(,4)
          L     9,4(,4)
@@ -1040,4 +1043,5 @@ XHI      DS    F                   0, or X'80000000'
 XMSN     DS    F                   R8 less 4096
 XNPC     DS    A                   at this one, one can go
 XNAT     DS    A                   to there
+XRET     DS    F                   it is a return
          END   WFAST

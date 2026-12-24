@@ -72,3 +72,11 @@ million times; WFAST, which has three pages, 54.7). With these prices, and what 
   measured                         61.7 s            36.2 s
 So 18 and 14 s are not explained: the prices are of small loops, and a program is not one. Not known.
 What to do with it: fewer storage accesses first; then, calls that do not go through WFAST (21 million changes).
+
+Then, results which nobody reads again are not stored; registers go on where two ways meet, if they have the same;
+and each segment has its own copy of call and return. REXXCPS 10 x 30, on esa: 824 to 780 million instructions,
+467 to 415 of storage, 34.6 to 20.2 of changes of page. By the prices above: 22.1 to 19.2 s. Not measured there yet.
+CPU, s, the version of midday and this one, turn and turn about:
+  Hercules 3.13 (Linux)          5.67 (6 runs)     6.22 (6)     10 % slower: why, not known
+  SDL Hercules 4.9.1 (Linux)     7.38 (4 runs)     6.65 (4)     10 % faster
+Tests as before, and 900 more programs of fuzz.py: the same.
