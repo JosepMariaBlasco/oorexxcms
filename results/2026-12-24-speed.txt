@@ -44,3 +44,7 @@ On the real VM/ESA 2.4 (CMS level 15), run by the user at 13:46, REXXCPS 10 x 30
 T=36.17/36.32. On 23 December, 4,292; the native REXX, 25,037 (2026-12-23-cms15.txt). So 1.97 times as fast,
 and the native one is 3.0 times as fast as ours; it was 5.8. One run. esa counts 818 million instructions for
 this: some 23 million per second there, by CPU.
+The same with (HEAT=0), only interpreted, at 13:51: 4,816, T=61.73/61.93. So the code of WJIT is 1.71 times as fast
+there, and COPY and FILL (and the memory over the 16 MB) made it 1.12 times as fast. By esa's count WJIT takes
+half of the instructions: there each one costs some 19 % more than those of WFAST; on VM/370, the same. Why, not
+known. It is not going to 31 bits and back: both do it as many times.
