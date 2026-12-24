@@ -33,3 +33,7 @@ December: with LOAD and GENMOD before it, without them, and three times in a row
 
 On the real VM/ESA 2.4 (CMS level 15), run by the user at 18:54: T=0.56/0.64. At 18:08, with modules read
 in blocks but no snapshot, 6.21/6.29.
+
+WITH OUTPUT of an EXEC which was called from another (kit/cms15.exec, from step 3) got nothing, and the line
+went to the terminal: CMS had not written it yet when we closed the console. Now we wait (CONWAIT) before
+opening the spool and before closing it, 24 December: it gets the line.

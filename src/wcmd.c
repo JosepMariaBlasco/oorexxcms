@@ -167,6 +167,10 @@ static int topipe(char *s, int kind)
         kind ? "COMMAND" : "CMS", s);
     kind = cmscmd(b, 1); fromf(id); return kind;
 }
+/* what CMS has not written yet on the terminal: now */
+static void conwt(void)
+{ static double al[2]; memcpy((char *)al, "CONWAIT ", 8);
+  memset((char *)al + 8, 0xFF, 8); wsvc202((char *)al, 0, 0); }
 /* what a command writes: the console goes to our reader, and from
    there to a file */
 static int tofile(char *s, int kind)
@@ -178,8 +182,8 @@ static int tofile(char *s, int kind)
     if (strstr(b, "TERM START")) {
         printf("WSM009E The console is spooled already\n"); return NOTF;
     }
-    diag8("SPOOL CONSOLE START * NOTERM", b, RMAX, &n);
-    rc = cmscmd(s, kind);
+    conwt(); diag8("SPOOL CONSOLE START * NOTERM", b, RMAX, &n);
+    rc = cmscmd(s, kind); conwt();
     n = 0; diag8("CLOSE CONSOLE", b, RMAX - 1, &n); b[n] = 0;
     if (!strncmp(b, "CON FILE ", 9)) {
         sprintf(o, "ORDER READER %.4s", b + 9); diag8(o, b, RMAX, &n);
