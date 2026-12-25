@@ -2,7 +2,7 @@
 Before: cards.py OUT/cards OUT/files/*, and on the disk A, as they are (send.py -b), OOTEST FRM, OOREXXU CLS, FILEUTIL CLS and
 the ZT* CLS; as text, the REX of OUT/files; and ECHO, SET, SLEEP and TYPE EXEC, which only do EXIT 127: those are commands
 of CP, and the suite thinks of a shell (ECHO takes the terminal)."""
-import subprocess,sys,re,time,os
+import subprocess,sys,re,time,os     # then: compare.py OUT, and why.py OUT
 S,opt=sys.argv[1:3]; D=S+'/cms'; gs=sys.argv[3:]; C=os.environ['CMSPY']; H=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); os.makedirs(D,exist_ok=True)
 run=lambda *a:subprocess.run(['python3','-I',C,'-t','400',*a],capture_output=True,text=True,errors='replace').stdout
 B=12

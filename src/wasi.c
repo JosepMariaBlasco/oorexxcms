@@ -377,6 +377,21 @@ static int readdr(Thr *t, Fn *f, cell *a)
     p32(m, a[5], at);
     RET(0)
 }
+/* directories are disks: none is made or removed, but why not is said */
+static int padir(Thr *t, Fn *f, cell *a, int rm)
+{
+    char id[19]; int r; u32 x, y;
+    (void)f;
+    PATH(r, a[0], a[1], a[2], id)
+    if (r == -E_INVAL || r == -E_LONG) RET(rm ? E_NOENT : E_NOTSUP)
+    if (r < 0) RET((u32)-r)
+    if (r == P_FILE && (r = wfstat(id, &x, &y)) != 0)
+        RET(r == E_NOENT && !rm ? E_NOTSUP : (u32)r)
+    if (rm) RET(r == P_DIR ? E_NOTSUP : E_NOTDIR)
+    RET(E_EXIST)
+}
+static int pamkd(Thr *t, Fn *f, cell *a) { return padir(t, f, a, 0); }
+static int parmd(Thr *t, Fn *f, cell *a) { return padir(t, f, a, 1); }
 static int notsup(Thr *t, Fn *f, cell *a)
 { (void)t; (void)f; RET(E_NOTSUP) }
 static int clockt(Thr *t, Fn *f, cell *a)
@@ -436,8 +451,8 @@ static struct { char *n; Host h; } tab[] = {
     { "path_filestat_get", pafst }, { "path_open", paopen },
     { "path_unlink_file", paunl }, { "path_rename", paren },
     { "path_readlink", palink }, { "fd_readdir", readdr },
-    { "path_create_directory", notsup }, { "path_symlink", notsup },
-    { "path_remove_directory", notsup },
+    { "path_create_directory", pamkd }, { "path_symlink", notsup },
+    { "path_remove_directory", parmd },
     { "path_filestat_set_times", notsup }, { "clock_time_get", clockt },
     { "random_get", randget }, { "sched_yield", yield },
     { "poll_oneoff", poll }, { 0, nosys } };

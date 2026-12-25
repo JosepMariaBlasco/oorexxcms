@@ -414,6 +414,7 @@ int wpath(u8 *s, u32 n, char *id)
         if (!dots || id[8] == ' ') return -E_INVAL;
         got = 1;
     }
+    if (got && s[n - 1] == 0x2F) return -E_NOTDIR;    /* hola.rex/ */
     return got ? P_FILE : P_DIR;
 }
 
@@ -424,13 +425,14 @@ int wpath(u8 *s, u32 n, char *id)
 #define BIGB 0x20000u
 #define CUSH 0x40000u
 #if CMS
-/* DMSFREE and DMSFRET, of N bytes (CMSmemoryAlloc gives up to 1 MB) */
+/* DMSFREE and DMSFRET, of N bytes (CMSmemoryAlloc gives up to 1 MB). If
+   there is not so much, 0, and no message: X'1C04', without X'0200' */
 u8 *wsget(u32 n)
 {
     register int r0 __asm__("0"); register int r1 __asm__("1");
     register int rf __asm__("15");
     r0 = (int)(n >> 3); r1 = 0; rf = 0;
-    __asm__ __volatile__(" SVC 203\n DC H'-7684'"
+    __asm__ __volatile__(" SVC 203\n DC H'-7172'"
         : "+r"(rf), "+r"(r0), "+r"(r1) : : "14", "memory");
     return rf ? 0 : (u8 *)r1;
 }
@@ -485,7 +487,7 @@ static u8 *balloc(Node *d, u32 c)
         /* freed, the C library keeps it for what is small. On VM/370 a
            malloc that cannot does not come back: then, not again */
         static int had; char *q = 0;
-        if (wnewcm() || CUSH + 0x1000u <= wfree()) q = (char *)malloc(CUSH);
+        if (wnewcm() || whas(CUSH + 0x1000u)) q = (char *)malloc(CUSH);
         if (!q && !had) return 0;
         had = 1; p = wsget(c);
         if (q) free(q);
@@ -504,7 +506,7 @@ static int room(Node *d, u32 n)
     c = d->cap + (d->cap >> 1); if (c < n) c = n;
 #if CMS
     /* the old one and the new one are there at once: if not so much */
-    if (c >= BIGB && !wnewcm() && c > wfree()) c = n + 0x8000u;
+    if (c >= BIGB && !wnewcm() && !whas(c)) c = n + 0x8000u;
 #endif
     c = (c + 4095) & ~4095u;
     p = balloc(d, c); if (!p) return 0;

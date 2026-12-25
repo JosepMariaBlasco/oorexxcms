@@ -220,12 +220,13 @@ WASM HOLA
 
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
 host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, the queue, threads' stacks
-of 256 KB, and `CMS` in `PARSE SOURCE`); and six patches: `environments.patch`: those of CMS;
+of 256 KB, and `CMS` in `PARSE SOURCE`); and eight patches: `environments.patch`: those of CMS;
 `names.patch`: a name with a blank is a fileid, not a path; `close-image.patch`: `rexx.img`, which
 it left open, and so in storage;
 `directories.patch`: capitals, and to look for directories without the size of each file;
 `probe-again.patch`: ooRexx asks if the stack is low only when it is deeper than ever before,
-and a second recursion may take more in each level; and `small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. Then, with
+and a second recursion may take more in each level; and `small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. `storage.patch`: when there is no more storage (`results/2026-12-25-storage.txt`); and
+`wasi-files.patch`: WASI has no permissions, and what ooRexx thought of that. Then, with
 `cms/send.py -b` and `READCARD`:
 
 ```
@@ -249,9 +250,8 @@ speed: `results/2026-12-22-speed.txt`.
 
 Programs to try, in `tests/oorexx/`; what they give, in `results/2026-12-22-oorexx.txt`.
 
-**The test suite of ooRexx** runs on VM/370, group by group (`tests/suite/`): of the 370 groups of the language and its classes, 294
-with no failure; 21,776 tests, of which 447 fail, most for want of a shell, of Unix or of storage: `results/2026-12-24-suite.txt`
-and, with less that ends in a trap, `results/2026-12-25-storage.txt`.
+**The test suite of ooRexx** runs on VM/370, group by group (`tests/suite/`): of the 370 groups of the language and its classes, 299
+with no failure; 21,835 tests, of which 396 fail, for want of a shell, of Unix or of storage: `results/2026-12-25-suite.txt`.
 
 ## License
 

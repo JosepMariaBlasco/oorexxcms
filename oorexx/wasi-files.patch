@@ -1,0 +1,65 @@
+--- a/common/platform/unix/SysFile.cpp
++++ b/common/platform/unix/SysFile.cpp
+@@ -985,6 +985,9 @@
+ 
+ bool SysFile::setPosition(int64_t location, int64_t &position)
+ {
++    // there may be something to read again: only another read will tell
++    fileeof = false;
++
+     // have a pending write?
+     if (writeBuffered)
+     {
+@@ -1026,6 +1029,9 @@
+ 
+ bool SysFile::seek(int64_t offset, int direction, int64_t &position)
+ {
++    // there may be something to read again: only another read will tell
++    fileeof = false;
++
+     // we need special processing if buffered
+     if (buffered)
+     {
+@@ -1263,6 +1269,12 @@
+         {
+             readable = true;
+         }
++#if defined(__wasi__)
++        // WASI has no permissions, and gives none in st_mode: what cannot be
++        // done, fails when it is tried
++        readable = true;
++        writeable = true;
++#endif
+         // a FIFO or a socket is also a transient
+         if (S_ISFIFO(fileInfo.st_mode) || S_ISSOCK(fileInfo.st_mode))
+         {
+--- a/interpreter/platform/unix/SysFileSystem.cpp
++++ b/interpreter/platform/unix/SysFileSystem.cpp
+@@ -846,6 +846,13 @@
+  */
+ bool SysFileSystem::isDirectory(const char *name)
+ {
++#if defined(__wasi__)
++    // for stat() of wasi-libc, no name is the current directory
++    if (*name == '\0')
++    {
++        return false;
++    }
++#endif
+     struct stat64 finfo;                 /* return buf for the finfo   */
+ 
+     int rc = stat64(name, &finfo);       /* read the info about it     */
+@@ -966,6 +973,13 @@
+  */
+ bool SysFileSystem::exists(const char *name)
+ {
++#if defined(__wasi__)
++    // for stat() of wasi-libc, no name is the current directory
++    if (*name == '\0')
++    {
++        return false;
++    }
++#endif
+     struct stat64 finfo;                 /* return buf for the finfo   */
+ 
+ #if defined(ORX_WASM)

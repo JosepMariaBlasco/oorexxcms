@@ -19,9 +19,17 @@ W wnow(void)
 {
     u32 s, us;
 #if ('A' & 255) == 0xC1
-    W c, r;                              /* bit 51: a microsecond */
+    static u32 off; static int got;      /* bit 51: a microsecond */
+    W c, r;
     s = (u32)CMSclock(&c);
-    divu64(shr64(c, 12), mk64(0, 1000000u), &r); us = r.l;
+    c = divu64(shr64(c, 12), mk64(0, 1000000u), &r); us = r.l;
+    /* its seconds do not change when these do: only the hour of the place
+       is taken from them, in quarters */
+    if (!got) {                          /* from 1900 to 1970, and a day */
+        off = (s + 2208988800u + 86400 - c.l + 450) / 900 * 900;
+        off -= 2208988800u + 86400; got = 1;
+    }
+    s = c.l + off;
 #else
     struct timeval v;
     gettimeofday(&v, 0); s = (u32)v.tv_sec; us = (u32)v.tv_usec;
@@ -58,8 +66,8 @@ static Thr *thread(void)
     Thr *t; cell *k; Frame *f;
     if (!nkept) {
 #if ('A' & 255) == 0xC1
-        if (!wnewcm() && TCELLS * sizeof(cell) + TFRAMES * sizeof(Frame) +
-            0x10000u > wfree()) return 0;
+        if (!wnewcm() && !whas(TCELLS * sizeof(cell) +
+            TFRAMES * sizeof(Frame) + 0x10000u)) return 0;
 #endif
         return wthr(TCELLS, TFRAMES);
     }

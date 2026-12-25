@@ -33,12 +33,13 @@ int RexxInitialize(void) __asm__("_Z14RexxInitializev");   /* it is C++, in no h
 int __real___main_void(void);
 int __wrap___main_void(void)
 {
-    RexxInitialize(); cmsSnapshot();
+    RexxInitialize(); cmsSnapshot(); setenv("TMPDIR", "/a", 0);
     return __real___main_void();
 }
 __attribute__((export_name("resume"))) void resume(void)
 {
     cmsTerminalOnly();                 /* the host does not know that it was asked for */
+    setenv("TMPDIR", "/a", 0);         /* .File~temporaryPath: there is no /tmp */
     exit(__real___main_void());
 }
 

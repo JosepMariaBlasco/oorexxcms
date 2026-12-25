@@ -238,11 +238,12 @@ static void popf(void)
     rx(0x58, 7, 8, 0, 4); rr(0x18, 9, 14); rx(0x4B, 9, 0, 0, 14);
     rx(0x47, 15, 2, 0, 14);
 }
-/* on VM/370 a malloc that cannot does not come back, and DMSFREE types a
-   message: look first, and leave some for the others */
+/* on VM/370 a malloc that cannot does not come back: look first, and leave
+   some for the others: a new thread wants 0x3BB80 (thread, in wsched.c),
+   and it cannot do without */
 static int nroom(u32 n)
 {
-    return !wnewcm() && n + 0x20000u > wfree();
+    return !wnewcm() && !whas(n + 0x50000u);
 }
 static void segend(void)
 {

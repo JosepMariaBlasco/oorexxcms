@@ -1,0 +1,53 @@
+The test suite of ooRexx on VM/370 again, one failure at a time: 25 December 2026. Before: 2026-12-24-suite.txt,
+2026-12-25-storage.txt. The same machine (VM/370 CE V1R1.2, Hercules 3.13, 15360K), r14248, (TST FRM CLS), memory by default.
+
+                          before    now
+  groups with no failure     294    299
+  with some                   72     68
+  with no result               2      1   (PRECEDENCE: too many tests for 8 MB)
+  tests run               21,776 21,835
+  failures and errors        447    396
+368 of the 370 groups: not MethodArgs (it needs rxregexp) nor DateTime, which was stopped after 560 s, still running.
+
+WHAT WAS WRONG IN WASM/CMS, and now is not
+
+1. The clock (wnow, wsched.c). The seconds were those of CMSclock, and the microseconds came from the clock of the machine: they
+   do not change at the same moment, some 0.3 s apart. So twice each second the time went a second forward, or back.
+     tests/oorexx/reloj.rex, five seconds:     before: back 4 times, forward 5        now: 0 and 0
+     six times SysSleep 0.2, TIME('E'):        before: 0.20 0.20 1.19 0.20 0.80 0.20   now: 0.20, all
+   Behind it: the failures of Ticker and SysSleep, and that REXXCPS gave 34,000 to 48,000 with the same CPU time. Now both groups
+   are good. In a later CMS the same code runs, and so probably the same happened: not seen, and not tried there yet.
+2. After the first command of CMS there was no storage, for WASM (whas, wcmd.c; only on VM/370). Before a command CMS is told that
+   all over us is taken (fence), and wfree, which counts, then gave 0. So: no new thread (REPLY, START: Error 48.1, ERROR CREATING
+   THREAD), and nothing else was translated to instructions of the 370. Now DMSFREE is asked, with the bit of its code
+   that keeps it from typing DMSFRE159T (X'0200' off: DMSFRT MACRO, on the disk 393 of MAINT). And WJIT leaves 320 KB, for a thread.
+     tests/oorexx/tras.rex (a command, a file of 426 KB, threads):   before: 0 threads, T=11.08     now: 6, T=7.78
+     threads at once in a small program, with no command:            before: 7                      now: 8
+3. ARRAYIN gave the lines of more than 511 characters in pieces (oorexx/wasi-files.patch). Two causes in ooRexx: WASI has no
+   permissions, so ooRexx thought that no file could be read, and that it was always at its end; and the mark of the end was not
+   taken off when it goes back in the file. The second is in native ooRexx on Unix too, with NOBUFFER (r14372): sent to the ooRexx bugs
+   chain, oorexx-bridges, oorexx-bugs/2026-12-25-arrayin-splits-long-lines.md.
+4. Small ones: .File~temporaryPath was /tmp, which cannot be here: now /a (TMPDIR). /hola.rex/ was a file: now it does not exist. No
+   name at all ("") was the current directory for SysFileExists and SysIsFileDirectory. SysRmDir and SysMkDir say why not.
+
+WHAT WAS WRONG IN OUR WAY OF RUNNING THE SUITE (prep.py): names with no filetype, or DELME as one; now 248 names are changed, not 123.
+On Linux, 434 failures before, 347 now.
+
+THE 396, by what they say (tests/suite/why.py)
+  196  a shell, or rexx in another process; and some 23 more in ADDRESS, which wait for what a shell writes
+   52  Error 5: strings of 130 KB to 7 MB, collections of 10,000 and more, in what is left of 8 MB
+    6  rxsock
+  119  of the others, each looked at. None is of the language, of arithmetic or of strings:
+         directories (none is made), links, files only to be read, the times of a file, which cannot be set and have no seconds
+         a file cannot be empty, nor its last line have no end (Stream, CHAROUT)
+         names: longer than eight and eight, or with no type (SEARCH_ORDER, SecurityManager, SysFileTree, QUALIFY)
+         what the test thinks: the default environment, "sh"; its own file name; RC 30 for an environment that is not known (-3, as CMS)
+         .RexxInfo~executable and ~libraryPath, .nil in any ooRexx on WebAssembly; recursion of 5,000 levels (1,487)
+         SysGetMessage: its catalogs are binary, and were read as text: (CAT) is needed. Not repeated with it
+         SysFileSearch (1): OOREXXUNIT erases its temporary files in UNINIT, and here the storage is collected sooner: it erases
+         a new one with the same name
+       Not known: Macrospace TEST_SAVE_MANY, SysSaveRexxMacroSpace gives 7; not on Linux
+
+THE REST, THE SAME. Official tests: 27,289, and 799 of 808, on x86-64 (sanitizers), over the 16 MB (WHTEST), s390x with qemu, and
+tests/esa with (HEAT=1), over and below. fuzz.py, 99 programs, Linux and esa: the same. The programs of tests/oorexx, on Linux, the same.
+REXXCPS 10 x 30 on VM/370, T=, turn about: before 6.48 6.54 6.44, now 6.37 6.24 6.63. Not tried: a real later CMS.

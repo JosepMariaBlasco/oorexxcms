@@ -93,8 +93,8 @@ static u32 modlo, modhi, fen;            /* FEN: how much we have */
 static void nucset(u32 a, u32 v)
 { int o = skey(0); NW(a) = v; skey(o); }
 /* what is free over us, in one piece. It is counted, and not asked for:
-   DMSFREE types a message when it says no, malloc does not come back, and
-   GETMAIN gives the place where we are, if another module ran before */
+   malloc does not come back when it cannot, and GETMAIN gives the place
+   where we are, if another module ran before */
 u32 wfree(void)
 {
     u32 a = modhi, f = NW(FREELOWE);
@@ -130,6 +130,15 @@ static void fence(void)
     if (p) wsput(p, f - hi);
     if (!fen) nucset(MAINHIGH, g);
     memcpy((char *)lo, b, 64);
+}
+/* is there so much over us, in one piece? After the fence, what is free is
+   in the list of DMSFREE, and it is asked. What is below is for commands */
+int whas(u32 n)
+{
+    u8 *p;
+    if (!fen) return n <= wfree();
+    n = (n + 4095) & ~4095u; p = wsget(n); if (!p) return 0;
+    wsput(p, n); return (u32)p >= modhi;
 }
 static void unfenc(void)
 {

@@ -25,7 +25,11 @@ def names(b):
         n=m.group(0)
         if ok(n) or n.lower() in (b'ootest.frm',b'rxregexp.cls',b'oorexxu.cls',b'fileutil.cls'): return n
         k=n.lower(); LONG.setdefault(k,b'zt%04d.'%len(LONG)+n.rsplit(b'.',1)[1]); return LONG[k]
-    return re.sub(rb'(?i)(?<![\w.~/\\-])[a-z][\w+-]*(?:\.[\w+-]+)*\.(?:cls|rex|txt|out|dat|tmp|cmd|inp|log|cat|msg)(?![\w.(])',one,b)
+    def bare(m):         # 'delMe_x', "delMe.test_x", 'streamTest.delMe': none of them is a filetype
+        k=m.group(2).strip().lower(); LONG.setdefault(k,b'zt%04d.dat'%len(LONG)); return m.group(1)+LONG[k]+m.group(1)
+    b=re.sub(rb'''(?i)(['"])(delme[._][\w.-]+ *|\w+\.(?:delme|deleteme))\1''',bare,b)
+    b=re.sub(rb"(?i)(\bpath'SCI\w+)'",rb"\1.REX'",b)       # CALL, IF and DO: programs with no type
+    return re.sub(rb'(?im)(?<![\w.~/\\-])[a-z][\w+-]*(?:\.[\w+-]+)*\.(?:cls|rex|txt|out|dat|tmp|cmd|inp|log|cat|msg|norex|img)(?=_expected|[^\w.(]|$)',one,b)
 SHORT=b"""
 /* WASM/CMS: a name of a file which is not eight and eight, as one that is: always the same one */
 ::routine shortName public
@@ -59,6 +63,6 @@ for n,b in out.items(): open(F+'/'+n,'wb').write(b.replace(b'\r\n',b'\n'))
 for d,_,fs in os.walk(B):    # and the few files that come with them
     for f in fs:
         n=names(f.encode()).decode()
-        if not f.endswith('.testGroup') and ok(n.encode()): out[n]=names(rd(d+'/'+f)); open(F+'/'+n,'wb').write(out[n]); print(f,n)
+        if not f.endswith('.testGroup') and ok(n.encode()): n=n.lower(); out[n]=names(rd(d+'/'+f)); open(F+'/'+n,'wb').write(out[n]); print(f,n)
 open(O+'/names.txt','wb').write(b''.join(v+b' '+k+b'\n' for k,v in LONG.items()))
 print(len(L),'groups,',len(LONG),'names')
