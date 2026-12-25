@@ -1,20 +1,19 @@
-/* keeps nearly all, and asks again and again near the end */
-parse arg n .
-keep = .array~new
-signal on syntax name first
+/* out of storage, trapped, and out of storage again */
 a = .nil
-do i = 1; a = .link~new(a, i); end
+signal on syntax name first
+do forever; a = .link~new(a, 0); end
 first:
 say 'first' condition('o')~code
-do k = 1 to n
+do k = 1 to 30
   call more
+  say k
 end
-say 'end'; exit
-more: procedure expose a k
-  signal on syntax name again
+say 'end'
+exit
+more: procedure expose a
+  signal on syntax name trapped
   do forever; a = .link~new(a, 0); end
-again:
-  if k < 6 | k // 10 = 0 then say k condition('o')~code
+trapped:
   return
 ::class link
 ::method init; expose n v; use arg n, v

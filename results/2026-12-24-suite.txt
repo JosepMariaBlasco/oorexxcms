@@ -35,8 +35,9 @@ The defect, in ooRexx itself: out of storage, trapped, and out of storage again.
 (MemorySegment.cpp) keeps a segment (recoverSegment) to be able to report Error 5; it is used once, and nobody puts another in
 its place. The next time, createExceptionObject asks for storage, there is none, that reports Error 5, which asks for storage...
 until the stack ends. In the three groups, seen on Linux with 8 MB (128 pages): the chain of calls is this one, over and over.
-Native ooRexx does it too, r14349 (Ubuntu 24.04, x86-64), with ulimit -v 200000: a segmentation fault each of 4 times (once
-in gdb, the same chain, 3,600 levels):
+Native ooRexx does it too, r14349 (Ubuntu 24.04, x86-64), with ulimit -v 200000: a segmentation fault in most runs (once in
+gdb, the same chain, 3,650 calls deep). With other limits (180000, 220000, 300000) it survives. Sent to the ooRexx bugs
+chain on 25 December (oorexx-bridges, oorexx-bugs/2026-12-25-second-storage-exhaustion.md):
 
   a = .nil; signal on syntax name first
   do forever; a = .link~new(a, 0); end
