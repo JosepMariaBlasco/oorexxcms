@@ -1,25 +1,5 @@
 --- a/common/platform/unix/SysFile.cpp
 +++ b/common/platform/unix/SysFile.cpp
-@@ -985,6 +985,9 @@
- 
- bool SysFile::setPosition(int64_t location, int64_t &position)
- {
-+    // there may be something to read again: only another read will tell
-+    fileeof = false;
-+
-     // have a pending write?
-     if (writeBuffered)
-     {
-@@ -1026,6 +1029,9 @@
- 
- bool SysFile::seek(int64_t offset, int direction, int64_t &position)
- {
-+    // there may be something to read again: only another read will tell
-+    fileeof = false;
-+
-     // we need special processing if buffered
-     if (buffered)
-     {
 @@ -1263,6 +1269,12 @@
          {
              readable = true;

@@ -1,0 +1,14 @@
+--- a/interpreter/classes/DirectoryClass.cpp
++++ b/interpreter/classes/DirectoryClass.cpp
+@@ -197,6 +197,11 @@
+     // directory again (SUPPLIER, for example), and then there is no
+     // message send in between to check the stack space
+     ActivityManager::currentActivity.load()->checkStackSpace();
++#if defined(ORX_WASM)
++    // nor an activation, and checkStackSpace() only asks for the stack of the
++    // host when there are more of them
++    ActivityManager::currentActivity.load()->checkNativeStack();
++#endif
+     method->run(ActivityManager::currentActivity, this, name, arguments, count, result);
+ }
+ 

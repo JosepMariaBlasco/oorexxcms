@@ -19,7 +19,7 @@ It works, **on CMS too**: WebAssembly 2.0 without SIMD, with exceptions (`try_ta
 The same results on VM/370 Community Edition V1R1.2 (under Hercules, compiled there with
 its GCC 3.2.3) and on Linux, x86-64 and an emulated big-endian machine (s390x, qemu).
 
-**And ooRexx runs on it**, since 22 December 2026: trunk r14248, compiled to WebAssembly
+**And ooRexx runs on it**, since 22 December 2026: trunk (r14248 then, r14380 now), compiled to WebAssembly
 (`oorexx/`), with `rexx.img` and its programs as CMS files:
 
 ```
@@ -221,8 +221,8 @@ WASM HOLA
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
 host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, the queue, threads' stacks
 of 256 KB, and `CMS` in `PARSE SOURCE`); and eight patches: `environments.patch`: those of CMS;
-`names.patch`: a name with a blank is a fileid, not a path; `close-image.patch`: `rexx.img`, which
-it left open, and so in storage;
+`names.patch`: a name with a blank is a fileid, not a path; `directory-stack.patch`: a recursion of native methods
+asks for the stack too;
 `directories.patch`: capitals, and to look for directories without the size of each file;
 `probe-again.patch`: ooRexx asks if the stack is low only when it is deeper than ever before,
 and a second recursion may take more in each level; and `small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. `storage.patch`: when there is no more storage (`results/2026-12-25-storage.txt`); and
