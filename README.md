@@ -231,7 +231,7 @@ and a second recursion may take more in each level; and `small-heap.patch`: the 
 
 ```
 WASM TRIM REXX.IMG 1387260                         (the length of rexx.img: it varies)
-WASM REXX HOLA.REX
+WASM (MEM=6) REXX HOLA.REX                       (room to read rexx.img; a snapshot does not need it)
 ```
 
 **Starting.** `oorexx/snapshot.sh WORKDIR OUT.wasm` makes from both one `rexx.wasm` that begins where
