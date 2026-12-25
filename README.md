@@ -245,6 +245,8 @@ REXXCPS, 10 x 30, on Hercules: about 46,000 clauses per second (5,000 in the fir
 bREXX, native, about 61,000 by CPU time; it says half, because its clock runs at twice the
 speed: `results/2026-12-22-speed.txt`.
 
+`kit/oorexx.exec`, by the user, makes it shorter: `OOREXX HOLA` runs `HOLA REX`; `OOREXX name.type`, any other.
+
 Programs to try, in `tests/oorexx/`; what they give, in `results/2026-12-22-oorexx.txt`.
 
 **The test suite of ooRexx** runs on VM/370, group by group (`tests/suite/`): of the 370 groups of the language and its classes, 294

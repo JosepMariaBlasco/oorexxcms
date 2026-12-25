@@ -11,6 +11,7 @@ F.append(('REXX','WASM',open(run+'/rexx.wasm','rb').read()))
 for n in ('hola.rex','fich.rex','nombres.rex','dir.rex','ordenes.rex','cps.rex','holaexec.exec'):
     if n=='cps.rex' and sys.argv[4:]==['no-cps']: continue
     a,b=n.split('.'); F.append((a,b,s.cards(open(H+'tests/oorexx/'+n,encoding='utf-8').read().rstrip('\n').split('\n'))))
+F.append(('OOREXX','EXEC',s.cards(open(H+'kit/oorexx.exec').read().rstrip('\n').split('\n'))))
 F=[(a.upper(),b.upper(),d+b'\0'*(-len(d)%80)) for a,b,d in F]
 o=s.cards(['*WASMKIT %d'%len(F)]+['%-8s %-8s %d'%(a,b,len(d)//80) for a,b,d in F])+b''.join(d for a,b,d in F)
 open(out,'wb').write(o); print(len(o),len(o)//80); [print(a,b,len(d)//80) for a,b,d in F]

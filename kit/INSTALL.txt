@@ -42,19 +42,24 @@ How to install it
      It ends with "All done: the results are in CMS15 RESULTS A".
 
   3. ERASE WASMKIT BIN A
-     You can erase WASM TEXT A too. ooRexx is WASM MODULE and REXX WASM.
+     You can erase WASM TEXT A too. ooRexx is WASM MODULE, REXX WASM and
+     OOREXX EXEC.
 
 How to use it
 -------------
-  WASM REXX HOLA.REX                  a program, HOLA REX, and its arguments
-  WASM REXX myprog.rex one two
+  OOREXX HOLA                         a program, HOLA REX
+  OOREXX myprog one two               and its arguments
+  OOREXX myprog.rexx                  with another filetype, MYPROG REXX
+  WASM REXX myprog.rex one two        the same, without the EXEC
 
   - A file can be named as in CMS, 'MY DATA A', or as a path, 'my.data' or
     '/a/my.data'.
   - ADDRESS CMS (the one a program starts in) and COMMAND work as in the REXX
     of CMS. PUSH, QUEUE and PULL use the program stack of CMS.
-  - WASM (HEAT=0) REXX ...  only interprets, with no translation to machine
-    code. If something goes wrong, please try this too.
+  - WASM (HEAT=0) REXX myprog.rex  only interprets: nothing is translated to
+    machine code. If something goes wrong, please try this too.
+  - A file of type ORX is taken as it is, in UTF-8, and not as text of CMS:
+    for a program written in CMS, use another type.
 
 What to expect
 --------------

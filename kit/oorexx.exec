@@ -1,0 +1,12 @@
+/* OOREXX name [arguments]: runs an ooRexx program, NAME REX. With    */
+/* another filetype, name.type; and a path, /b/name, is good too      */
+trace o
+parse arg fn args
+if fn = '' | fn = '?' then do
+  say 'OOREXX name [arguments]   runs NAME REX, with ooRexx'
+  say 'OOREXX name.type ...      runs NAME TYPE'
+  exit 24
+end
+if pos('.', fn) = 0 then fn = fn'.REX'
+address command 'WASM REXX' fn args
+exit rc

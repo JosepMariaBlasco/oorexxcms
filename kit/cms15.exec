@@ -70,7 +70,8 @@ say; say 'All done: the results are in CMS15 RESULTS A'
 check: procedure                        /* nothing of yours is erased */
   f = 'WASM TEXT, WASM MODULE, HOLA WASM, HILOS WASM, PRIMOS WASM,',
     'REXX WASM, HOLA REX, FICH REX, NOMBRES REX,',
-    'DIR REX, ORDENES REX, CPS REX, HOLAEXEC EXEC, CMS15 RESULTS,'
+    'DIR REX, ORDENES REX, CPS REX, HOLAEXEC EXEC, OOREXX EXEC,',
+    'CMS15 RESULTS,'
   bad = 0
   do while f <> ''
     parse var f n ',' f; 'STATE' n 'A'
