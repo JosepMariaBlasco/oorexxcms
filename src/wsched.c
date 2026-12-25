@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "wasm.h"
+#include "wfile.h"
 #if ('A' & 255) == 0xC1
 #include <stdio.h>
 #include <cmssys.h>
@@ -48,6 +49,27 @@ u32 wnotify(Mem *m, u32 a, u32 n)
     }
     return k;
 }
+/* what a thread that ended leaves is for the next one: KEEP of them. And on
+   VM/370 a malloc that cannot does not come back: look first */
+#define KEEP 2
+static Thr *kept[KEEP]; static int nkept;
+static Thr *thread(void)
+{
+    Thr *t; cell *k; Frame *f;
+    if (!nkept) {
+#if ('A' & 255) == 0xC1
+        if (!wnewcm() && TCELLS * sizeof(cell) + TFRAMES * sizeof(Frame) +
+            0x10000u > wfree()) return 0;
+#endif
+        return wthr(TCELLS, TFRAMES);
+    }
+    t = kept[--nkept]; k = t->stk; f = t->fr;
+    memset(t, 0, sizeof *t); memset(k, 0, TCELLS * sizeof(cell));
+    memset(f, 0, TFRAMES * sizeof(Frame));
+    t->stk = t->sp = k; t->lim = k + TCELLS; t->fr = f; t->maxf = TFRAMES;
+    t->next = wthrs; wthrs = t;
+    return t;
+}
 int wspawn(Thr *o, Inst *in, u32 arg)    /* the thread's number, or -1 */
 {
     Thr *t; Ext x; Mod *m = in->m; u32 i; cell a[2];
@@ -58,7 +80,8 @@ int wspawn(Thr *o, Inst *in, u32 arg)    /* the thread's number, or -1 */
     if (i == m->nex) return -1;
     wexport(in, m->ex[i].nam.s, m->ex[i].nam.n, &x);
     if (x.kind != K_FUN || x.f->ty->pc != 2) return -1;
-    t = wthr(TCELLS, TFRAMES); t->tid = ++lasttid; t->root = in;
+    t = thread(); if (!t) return -1;
+    t->tid = ++lasttid; t->root = in;
     t->gl = (Glo **)wmem(m->ngl * sizeof(Glo *));
     for (i = 0; i < m->gim; i++) t->gl[i] = in->gl[i];
     for (; i < m->ngl; i++) {            /* a copy, from the beginning */
@@ -79,6 +102,7 @@ static void finish(Thr *t)
         for (i = t->root->m->gim; i < t->root->m->ngl; i++) free(t->gl[i]);
         free(t->gl);
     }
+    if (nkept < KEEP) { kept[nkept++] = t; return; }
     free(t->stk); free(t->fr); free(t);
 }
 /* MAIN has been entered: until it finishes, or something serious */

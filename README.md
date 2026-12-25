@@ -246,8 +246,9 @@ speed: `results/2026-12-22-speed.txt`.
 
 Programs to try, in `tests/oorexx/`; what they give, in `results/2026-12-22-oorexx.txt`.
 
-**The test suite of ooRexx** runs on VM/370, group by group (`tests/suite/`): of the 370 groups of the language and its classes, 293
-with no failure; 21,453 tests, of which 375 fail, most for want of a shell, of Unix or of storage: `results/2026-12-24-suite.txt`.
+**The test suite of ooRexx** runs on VM/370, group by group (`tests/suite/`): of the 370 groups of the language and its classes, 294
+with no failure; 21,776 tests, of which 447 fail, most for want of a shell, of Unix or of storage: `results/2026-12-24-suite.txt`
+and, with less that ends in a trap, `results/2026-12-25-storage.txt`.
 
 ## License
 

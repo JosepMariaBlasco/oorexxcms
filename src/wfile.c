@@ -482,8 +482,12 @@ static u8 *balloc(Node *d, u32 c)
     u8 *p;
 #if CMS
     if (c >= BIGB) {
-        char *q = (char *)malloc(CUSH);
-        p = wsget(c);
+        /* freed, the C library keeps it for what is small. On VM/370 a
+           malloc that cannot does not come back: then, not again */
+        static int had; char *q = 0;
+        if (wnewcm() || CUSH + 0x1000u <= wfree()) q = (char *)malloc(CUSH);
+        if (!q && !had) return 0;
+        had = 1; p = wsget(c);
         if (q) free(q);
         if (!p) return 0;
         if (d->b) { memcpy(p, d->b, d->len); bfree(d); }

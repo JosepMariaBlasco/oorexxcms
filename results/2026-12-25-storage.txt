@@ -20,12 +20,18 @@ Linux, memory limited to N pages of 64 KB; runs that end in a trap:
   PARSE               2 of 9     0 of 13
   RAISE               8 of 9     0 of 9    (with the version before the last one)
 
-VM/370, 8 MB: Stream (136 tests), Array (146) and RAISE (41) end now; yesterday they were traps. CALL does not: it
-ends with the message of 2, after 207 s (it wants recursions of 5,000 levels in several threads). PRECEDENCE does not fit.
-353 of the 370 groups were run (the others not, the run was stopped): 284 good, 66 with failures, 3 with no result.
+VM/370, 8 MB, 368 of the 370 groups (not DateTime, over 400 s yesterday, nor MethodArgs, which needs rxregexp):
+  no failure 294 (yesterday 293), with failures 72, no result 2: CALL ends with the message of 2, after 207 s (it wants
+  recursions of 5,000 levels in several threads), and PRECEDENCE does not fit. 21,776 tests, 447 fail.
+Stream (136 tests, 63 fail), Array (146, 3) and RAISE (41, 4) end now; yesterday they were traps, and that is why
+there are more tests, and more that fail. SysGetMessage was run without (CAT): 6 of its failures are for that.
+353 groups were run with the WASM of b823114, and 16 (CommandHandler and those that were left) with the one below.
 
-NOT SOLVED: CommandHandler, which ended yesterday, ends now in a protection exception on VM/370: a malloc of WASM
-that cannot, and that does not come back. With (HEAT=0) it ends well. It is of WASM, and is being looked at.
+In WASM itself: CommandHandler ended in a protection exception on VM/370, with this ooRexx. Each new thread takes 179 KB,
+and on VM/370 a malloc that cannot does not come back. Now WASM looks first, and thread-spawn gives -1 (wsched.c); the
+storage of two threads that ended is kept for the next ones; and WJIT and the buffers of files look first too. Official
+tests, the same as ever on x86-64, over the 16 MB and on tests/esa with (HEAT=1): 27,289, and 799 of 808. REXXCPS 10 x 30
+on VM/370, T=, turn about: before 7.26 7.40 7.89, now 7.15 6.42 8.16: the same. Not tried: s390x, nor a real later CMS.
 
 A program that keeps all that it has and runs out again and again (tests/suite/storage.rex) ends with the message of 2:
 after 13 times on VM/370. Natively, r14355 with this patch, it ends so too, with ulimit -v 140000, 170000 and 200000;

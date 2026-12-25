@@ -238,6 +238,12 @@ static void popf(void)
     rx(0x58, 7, 8, 0, 4); rr(0x18, 9, 14); rx(0x4B, 9, 0, 0, 14);
     rx(0x47, 15, 2, 0, 14);
 }
+/* on VM/370 a malloc that cannot does not come back, and DMSFREE types a
+   message: look first, and leave some for the others */
+static int nroom(u32 n)
+{
+    return !wnewcm() && n + 0x20000u > wfree();
+}
 static void segend(void)
 {
     int i, j; u32 a;
@@ -265,7 +271,8 @@ static void segend(void)
     for (i = 0; i < nbr; i++) p2(br[i].at, of[br[i].i]);
     so = (so + 7) & ~7;
     if (no + so > mo) {
-        mo = (no + so) * 2; ob = (u8 *)realloc(ob, mo);
+        i = (no + so) * 2; if (nroom(i)) { bad = 1; return; }
+        mo = i; ob = (u8 *)realloc(ob, mo);
         if (!ob) { bad = 1; return; }
     }
     memcpy(ob + no, sb, (size_t)so);
@@ -817,6 +824,7 @@ static u8 *room(u32 n)
     if (n > aleft) {
         if (nblk == 80 || atot + k > (wnewcm() ? 0x400000u : 0x80000u))
             return 0;
+        if (nroom(k)) return 0;
         p = wsget(k); if (!p) return 0;
         blk[nblk++] = p; arena = p; aleft = k; atot += k;
         bsz[nblk - 1] = k;
@@ -832,7 +840,8 @@ int wjit(Fn *f)
     if (f->host || !f->code || n > (wnewcm() ? 20000u : 8000u)) return 0;
     if (n > mu) {
         free(of); mu = n + n / 2; mop = mu / 2 + 8;
-        of = (u16 *)malloc(mu * 7 + mop * (4 + 3 * sizeof(Set)) + 16);
+        a = mu * 7 + mop * (4 + 3 * sizeof(Set)) + 16;
+        of = nroom(a) ? 0 : (u16 *)malloc(a);
         if (!of) { mu = 0; return 0; }
         sg = of + mu; ord = sg + mu; whe = ord + mu; stx = whe + mop;
         fl = (u8 *)(stx + mop);
