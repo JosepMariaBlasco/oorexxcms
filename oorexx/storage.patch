@@ -1,0 +1,370 @@
+--- a/interpreter/concurrency/Activity.cpp
++++ b/interpreter/concurrency/Activity.cpp
+@@ -1407,8 +1407,11 @@
+ 
+     PackageClass *package = OREF_NULL;
+     StackFrameClass *firstFrame = OREF_NULL;
++    // with no memory left, only the innermost frames: those of a deep recursion
++    // would need more than what is kept to report it
++    size_t frames = 0;
+ 
+-    while (frame != NULL)
++    while (frame != NULL && (frames++ < 20 || !MemoryObject::isReportingOutOfMemory()))
+     {
+         Protected<StackFrameClass> stackFrame = frame->createStackFrame();
+         // save the topmost package object we can find for error reporting
+--- a/interpreter/memory/FileNameBuffer.cpp
++++ b/interpreter/memory/FileNameBuffer.cpp
+@@ -35,6 +35,7 @@
+ /*                                                                            */
+ /*----------------------------------------------------------------------------*/
+ 
++#include <new>                        // std::nothrow
+ #include "RexxCore.h"
+ #include "FileNameBuffer.hpp"
+ #include "ActivityManager.hpp"
+@@ -76,7 +77,7 @@
+     }
+ 
+     bufferSize = initial;
+-    buffer = new char[bufferSize];
++    buffer = new (std::nothrow) char[bufferSize];
+ 
+     // if we can't allocate, then raise the error
+     if (buffer == NULL)
+@@ -100,7 +101,7 @@
+ 
+     if (bufferSize < newSize)
+     {
+-        char *newBuffer = new char[newSize];
++        char *newBuffer = new (std::nothrow) char[newSize];
+ 
+         // if we can't allocate, then raise the error
+         if (newBuffer == NULL)
+--- a/interpreter/memory/MemorySegment.cpp
++++ b/interpreter/memory/MemorySegment.cpp
+@@ -211,7 +211,7 @@
+  * @param mem    The hosting memory object.
+  */
+ LargeSegmentSet::LargeSegmentSet(MemoryObject *mem) :
+-    MemorySegmentSet(mem, SET_NORMAL, "Large Allocation Segments"),
++    MemorySegmentSet(mem, SET_LARGEBLOCK, "Large Allocation Segments"),
+     deadCache("Large Block Allocation Pool"), requests(0), smallestObject(0), largestObject(0) { }
+ 
+ 
+@@ -269,6 +269,97 @@
+     // to potentiall recover from errors in case there is an out of memory error. This
+     // doesn't need to be a full segment worth, 1/2 should do
+     recoverSegment = memory->newSegment(RecoverSegmentSize, RecoverSegmentSize);
++    recoverBlock = NULL;
++}
++
++
++// an out of memory condition is being reported
++static bool reportingResources = false;
++
++
++/**
++ * Is an out of memory condition being reported?
++ */
++bool MemoryObject::isReportingOutOfMemory()
++{
++    return reportingResources;
++}
++
++
++/**
++ * Once the recovery segment has been used to report an out of memory
++ * condition, set aside a block of the dead storage after each sweep, to
++ * be able to report the next one.  It is not in the dead chains, so
++ * nothing is allocated from it; it is still a dead object of its segment, and
++ * the next sweep gives it back.
++ */
++void NormalSegmentSet::reserveRecoverBlock()
++{
++    recoverBlock = NULL;
++    // while it is being reported, all that there is is for that
++    if (recoverSegment == NULL && !reportingResources)
++    {
++        // what a condition object needs, and not much more
++        for (size_t size = MemorySegment::SegmentSize / 8; recoverBlock == NULL && size >= MinimumRecoverBlockSize; size -= MinimumRecoverBlockSize / 2)
++        {
++            recoverBlock = (DeadObject *)findLargeDeadObject(size);
++        }
++        // the object keeps the header of a dead object, with its new size
++    }
++}
++
++
++/**
++ * Add the storage kept aside to the dead chains.
++ *
++ * @return true if there was any.
++ */
++bool NormalSegmentSet::releaseRecoverStorage()
++{
++    if (recoverSegment != NULL)
++    {
++        addSegment(recoverSegment);
++        recoverSegment = NULL;
++        return true;
++    }
++    if (recoverBlock != NULL)
++    {
++        addDeadObject(recoverBlock);
++        recoverBlock = NULL;
++        return true;
++    }
++    // the heap could not grow by a whole segment, but it may by a small one
++    MemorySegment *segment = memory->newSegment(SmallRecoverSegment);
++    if (segment != NULL)
++    {
++        addSegment(segment);
++        return true;
++    }
++    return false;
++}
++
++
++/**
++ * Report that there is no more memory.  Creating the condition object needs
++ * memory too: if there is none for that, reporting it again would
++ * recurse until the stack ends.
++ */
++static void reportOutOfMemory(MemoryObject *memory)
++{
++    if (reportingResources)
++    {
++        Interpreter::logicError("System resources exhausted, and no storage left to report it");
++    }
++
++    class Reporting
++    {
++    public:
++        Reporting(MemoryObject *m) : memory(m) { reportingResources = true; }
++        // keep what is left for the next time, before the program takes it
++        ~Reporting() { reportingResources = false; memory->reserveRecoverBlock(); }
++        MemoryObject *memory;
++    } reporting(memory);
++    reportException(Error_System_resources);
+ }
+ 
+ 
+@@ -886,6 +977,7 @@
+             lastUsedSubpool[i] = usePool;
+         }
+     }
++    reserveRecoverBlock();
+ }
+ 
+ 
+@@ -1174,16 +1266,21 @@
+                 // out of memory condition. We add this to the segment set, but
+                 // we will not try to use it to satisfy this request. We need this
+                 // to keep from crashing.
+-                if (recoverSegment != NULL)
++                // If it is already being reported (the condition object needs
++                // storage too), then it is for this request.
++                if (releaseRecoverStorage() && reportingResources)
+                 {
+-                    addSegment(recoverSegment);
+-                    recoverSegment = NULL;
++                    newObject = findObject(allocationLength);
++                    if (newObject != OREF_NULL)
++                    {
++                        return newObject;
++                    }
+                 }
+ 
+                 // if we have gone through all of that and still have nothing,
+                 // this is a real out-of-memory situation.
+                 // can't allocate, report resource error.
+-                reportException(Error_System_resources);
++                reportOutOfMemory(memory);
+             }
+         }
+     }
+@@ -1251,7 +1348,7 @@
+             // if still nothing, we are really and truly out of memory.
+             if (newObject == OREF_NULL)
+             {
+-                reportException(Error_System_resources);
++                reportOutOfMemory(memory);
+             }
+         }
+     }
+@@ -1314,7 +1411,7 @@
+     // if still nothing, we are really and truly out of memory.
+     if (newObject == OREF_NULL)
+     {
+-        reportException(Error_System_resources);
++        reportOutOfMemory(memory);
+     }
+     return newObject;
+ }
+--- a/interpreter/memory/MemorySegment.hpp
++++ b/interpreter/memory/MemorySegment.hpp
+@@ -337,6 +337,8 @@
+ {
+   public:
+ 
++    void reserveRecoverBlock();
++
+     /* the default constructor */
+     NormalSegmentSet()  { ; }
+     NormalSegmentSet(MemoryObject *memory);
+@@ -465,6 +467,9 @@
+     // the threshold to trigger expansion of the normal segment set.
+     static const double NormalMemoryExpansionThreshold;
+     // allocation request for the recovery segment
++    // the last resort to report that there is no memory
++    static const size_t SmallRecoverSegment = MemorySegment::SegmentSize / 16;
++    static const size_t MinimumRecoverBlockSize = MemorySegment::SegmentSize / 32;
+     static const size_t RecoverSegmentSize = ((MemorySegment::SegmentSize/2) - MemorySegment::MemorySegmentOverhead);
+     // initial allocation size for normal space.
+     static const size_t InitialNormalSegmentSpace;
+@@ -522,7 +527,9 @@
+     DeadObjectPool largeDead;             /* the set of large dead objects */
+     DeadObjectPool subpools[DeadPools];   /* our set of allocation subpools */
+     size_t lastUsedSubpool[DeadPools + 1];/* a look-aside index to tell us what pool to use for a given size */
++    bool releaseRecoverStorage();
+     MemorySegment *recoverSegment;        /* our last-ditch memory segment */
++    DeadObject *recoverBlock;             /* what replaces it once it has been used */
+ };
+ 
+ 
+--- a/interpreter/memory/RexxMemory.hpp
++++ b/interpreter/memory/RexxMemory.hpp
+@@ -198,6 +198,8 @@
+     inline StringTable *getGlobalStrings() { return globalStrings; }
+     // the bytes of live objects in the normal segment set at the last collection
+     inline size_t normalLiveBytes() { return newSpaceNormalSegments.liveBytes(); }
++    inline void reserveRecoverBlock() { newSpaceNormalSegments.reserveRecoverBlock(); }
++    static bool isReportingOutOfMemory();
+     void        addWeakReference(WeakReference *ref);
+     void        checkWeakReferences();
+     void        addGlobalReference(RexxInternalObject *obj);
+--- a/interpreter/platform/unix/MemorySupport.cpp
++++ b/interpreter/platform/unix/MemorySupport.cpp
+@@ -44,6 +44,9 @@
+ 
+ 
+ #include <stdlib.h>
++#if defined(ORX_WASM)
++#include <new>
++#endif
+ #include "RexxCore.h"
+ #include "RexxMemory.hpp"
+ #include "ActivityManager.hpp"
+@@ -78,6 +81,45 @@
+ }
+ 
+ 
++#if defined(ORX_WASM)
++// The memory of the host is small, and malloc and new share it with the heap.
++// Some for them, a piece each time that a new fails: many are where an
++// Error 5 cannot be raised (a native method, without the kernel lock).  In
++// pieces, so that a large malloc does not take it all.
++static const size_t pieceSize = 4 * 1024 + 256;
++static const size_t pieces = 4;
++static void *volatile newReserve[pieces];
++
++static void giveReserve()
++{
++    for (size_t i = 0; i < pieces; i++)
++    {
++        void *piece = newReserve[i];
++        if (piece != NULL)
++        {
++            newReserve[i] = NULL;
++            free(piece);
++            return;
++        }
++    }
++    throw std::bad_alloc();
++}
++
++static bool fillReserve()
++{
++    for (size_t i = 0; i < pieces; i++)
++    {
++        if (newReserve[i] == NULL && (newReserve[i] = malloc(pieceSize)) == NULL)
++        {
++            return false;
++        }
++    }
++    std::set_new_handler(giveReserve);
++    return true;
++}
++#endif
++
++
+ /**
+  * Allocate a segment of memory using the system-defined mechanism
+  *
+@@ -87,7 +129,23 @@
+  */
+ void *SystemInterpreter::allocateSegmentMemory(size_t size)
+ {
++#if defined(ORX_WASM)
++    bool filled = fillReserve();
++    // the heap does not take the last that there is
++    void *block = calloc(size, 1);
++    void *volatile rest = block == NULL ? NULL : malloc(32 * 1024);
++    // (but for a small segment, which is to report that there is no memory)
++    if (block != NULL && size > 16 * 1024 && (rest == NULL || !filled))
++    {
++        free(rest);
++        free(block);
++        return NULL;
++    }
++    free(rest);
++    return block;
++#else
+     return calloc(size, 1);
++#endif
+ }
+ 
+ 
+--- a/interpreter/streamLibrary/StreamNative.cpp
++++ b/interpreter/streamLibrary/StreamNative.cpp
+@@ -222,7 +222,13 @@
+         {
+             return bufferAddress; /* return the existing one           */
+         }
+-        bufferAddress = (char *)realloc(bufferAddress, length);
++        char *newAddress = (char *)realloc(bufferAddress, length);
++        if (newAddress == NULL)
++        {
++            // the old buffer is still there: do not lose it
++            free(bufferAddress);
++        }
++        bufferAddress = newAddress;
+     }
+     else
+     {
+@@ -237,6 +243,7 @@
+     bufferLength = length;
+     if (bufferAddress == NULL)
+     {
++        bufferLength = 0;
+         raiseException(Rexx_Error_System_service_service,
+             context->String("Stream buffer allocation failure"));
+     }
+@@ -3871,6 +3878,16 @@
+ 
+ RexxMethod2(RexxObjectPtr, stream_init, OSELF, self, CSTRING, name)
+ {
++    // StreamInfo has two file name buffers, and there is no way to report an
++    // error from their constructors here: see first if there is memory
++    void *volatile probe = malloc(4 * SysFileSystem::MaximumPathLength);
++    if (probe == NULL)
++    {
++        context->RaiseException0(Rexx_Error_System_resources);
++        return NULLOBJECT;
++    }
++    free(probe);
++
+     // create a new stream info member
+     RexxBufferObject buffer = context->NewBuffer(sizeof(StreamInfo));
+     StreamInfo *stream_info = new ((void *)context->BufferData(buffer)) StreamInfo(self, name);

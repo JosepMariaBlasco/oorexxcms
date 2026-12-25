@@ -1,0 +1,32 @@
+ooRexx when there is no more storage: oorexx/storage.patch, 25 December 2026. For r14248, over the other patches.
+
+What it does, in ooRexx:
+  1. The storage kept to report Error 5 is kept again after each use (32 KB at most), and not only the first time.
+  2. If it runs out while it is being reported, the program ends with a message ("Logic error: System resources
+     exhausted, and no storage left to report it"), and not in a recursion. The traceback then has 20 levels at most.
+  3. Large objects can take storage of the normal ones, as the comments say: the two sets had the same id (SET_NORMAL).
+  4. StreamInfo::allocateBuffer lost its buffer when realloc failed. This was behind the trap of the group Stream.
+  5. FileNameBuffer looks if new gave NULL, which new never does: std::nothrow. And stream_init looks first if there
+     is storage, because its constructors cannot raise an error.
+  6. Only in WebAssembly: the heap of Rexx leaves 32 KB for malloc, and there are 17 KB more for new.
+
+Linux, the whole suite, all the memory: the same as before, test by test (309 groups good, 193 failures, 241 errors).
+
+Linux, memory limited to N pages of 64 KB; runs that end in a trap:
+                     before      after
+  Stream             33 of 42    0 of 16   (116 to 156 pages before; 110 to 170 after)
+  Array               5 of 9     0 of 13   (120 to 144, here and below)
+  CALL                9 of 9     0 of 13
+  PARSE               2 of 9     0 of 13
+  RAISE               8 of 9     0 of 9    (with the version before the last one)
+
+VM/370, 8 MB: Stream (136 tests), Array (146) and RAISE (41) end now; yesterday they were traps. CALL does not: it
+ends with the message of 2, after 207 s (it wants recursions of 5,000 levels in several threads). PRECEDENCE does not fit.
+353 of the 370 groups were run (the others not, the run was stopped): 284 good, 66 with failures, 3 with no result.
+
+NOT SOLVED: CommandHandler, which ended yesterday, ends now in a protection exception on VM/370: a malloc of WASM
+that cannot, and that does not come back. With (HEAT=0) it ends well. It is of WASM, and is being looked at.
+
+A program that keeps all that it has and runs out again and again (tests/suite/storage.rex) ends with the message of 2:
+after 13 times on VM/370. Natively, r14355 with this patch, it ends so too, with ulimit -v 140000, 170000 and 200000;
+but with 140000 r14355 without it goes through the 30 times. So it is not ready for trunk as it is.
