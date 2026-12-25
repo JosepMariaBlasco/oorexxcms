@@ -2,12 +2,12 @@ The test suite of ooRexx on VM/370 again, one failure at a time: 25 December 202
 2026-12-25-storage.txt. The same machine (VM/370 CE V1R1.2, Hercules 3.13, 15360K), r14248, (TST FRM CLS), memory by default.
 
                           before    now
-  groups with no failure     294    299
+  groups with no failure     294    300
   with some                   72     68
   with no result               2      1   (PRECEDENCE: too many tests for 8 MB)
-  tests run               21,776 21,835
+  tests run               21,776 21,909
   failures and errors        447    396
-368 of the 370 groups: not MethodArgs (it needs rxregexp) nor DateTime, which was stopped after 560 s, still running.
+369 of the 370 groups: not MethodArgs (it needs rxregexp). DateTime, never finished before: 74 tests, no failure, 1,376 s of CPU.
 
 WHAT WAS WRONG IN WASM/CMS, and now is not
 
