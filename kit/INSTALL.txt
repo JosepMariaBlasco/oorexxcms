@@ -1,0 +1,80 @@
+ooRexx for CMS (WASM/CMS)                                     25 December 2026
+==============================================================================
+
+This is ooRexx 5.3.0 beta (trunk, r14248), compiled to WebAssembly, and WASM,
+a command that runs WebAssembly programs in CMS. It was made for VM/370, and
+it also runs on VM/ESA 2.4 (CMS level 15), in an ordinary user's machine.
+Nothing needs privileges, and nothing is written outside the A disk.
+
+It is a private test version. Please do not pass it on for now.
+
+What there is here
+------------------
+  WASMKIT.BIN   everything for CMS, in one binary file (@SIZE@ bytes)
+  CMS15.EXEC    the installer, a text file
+  LICENSE, NOTICE, licenses/   whose is what. ooRexx is under the Common
+                Public License 1.0
+  oorexx/       our changes to ooRexx, and how it is compiled
+  SHA256SUMS    to check the files
+
+What you need
+-------------
+  - A virtual machine of 32M is good: ooRexx then has some 10 MB, over the
+    16 MB line. With more, it takes more. With 16M or less it has 7 MB.
+      CP QUERY VIRTUAL STORAGE
+      CP DEFINE STORAGE 32M        (and then IPL CMS)
+  - About 10 MB free on the A disk while it is installed; about 5 MB after.
+  - CMS Pipelines, if you want ADDRESS ... WITH OUTPUT to catch the output of
+    a CMS command.
+
+How to install it
+-----------------
+  1. Send the two files to your A disk:
+       WASMKIT.BIN  as  WASMKIT BIN A    BINARY, RECFM F, LRECL 80
+       CMS15.EXEC   as  CMS15 EXEC A     text (ASCII to EBCDIC)
+     It has to have @RECS@ records:
+       LISTFILE WASMKIT BIN A (LABEL
+
+  2. CMS15
+     It takes the files out, makes WASM MODULE with LOAD and GENMOD, and runs
+     a few programs. If one of its files is already there it does nothing and
+     says so; to go on and replace them, CMS15 2.
+     It ends with "All done: the results are in CMS15 RESULTS A".
+
+  3. ERASE WASMKIT BIN A
+     You can erase WASM TEXT A too. ooRexx is WASM MODULE and REXX WASM.
+
+How to use it
+-------------
+  WASM REXX HOLA.REX                  a program, HOLA REX, and its arguments
+  WASM REXX myprog.rex one two
+
+  - A file can be named as in CMS, 'MY DATA A', or as a path, 'my.data' or
+    '/a/my.data'.
+  - ADDRESS CMS (the one a program starts in) and COMMAND work as in the REXX
+    of CMS. PUSH, QUEUE and PULL use the program stack of CMS.
+  - WASM (HEAT=0) REXX ...  only interprets, with no translation to machine
+    code. If something goes wrong, please try this too.
+
+What to expect
+--------------
+  - Speed. On the VM/ESA where we tried it, REXXCPS gives 9,469 clauses per
+    second, and the native REXX 25,037: 2.6 times as many. On 23 December it
+    was 5.8 times.
+  - The test suite of ooRexx, the part of the language and its classes, was
+    run on VM/370: 294 of 370 groups with no failure. Most of what fails
+    wants a Unix shell, Unix names, or more storage than there is there.
+
+What it does not do
+-------------------
+  - No sockets, no other processes, no external libraries (such as rxregexp
+    or rxmath).
+  - A file is read whole when it is opened, and written when it is closed.
+  - A recursion of more than some 1,500 internal calls, or 500 methods, is
+    Error 11.
+  - WASM cannot run inside WASM.
+
+If something fails
+------------------
+  Please send CMS15 RESULTS A, or what the terminal says, and the answers to
+  QUERY CMSLEVEL, CP QUERY CPLEVEL and CP QUERY VIRTUAL STORAGE.

@@ -110,3 +110,7 @@ The other way round, and with no jumps of the machine. The same Surface, the sam
 The order does not matter. The two pairs of 16:33 are the steadiest there are: take 5 to 6 % from them, not the
 8 to 10 % of the pairs above. The machine was in its fast state for the four runs. That powercfg is the cause is
 likely, but not proved: Hercules was started again too, and there was a fast pair before (16:11).
+
+25 December, 15:35, the same Surface, another start of Windows and of Hercules, REXXCPS 10 x 100, T=:
+  ours 14.26 (with oorexx/storage.patch and 8e278fb), then bREXX 14.98: 5 % less, as in the pairs of 16:33. It is still
+  in its fast state: since powercfg, no slow run has been seen.

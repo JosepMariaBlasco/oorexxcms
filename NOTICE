@@ -1,2 +1,30 @@
 WASM/CMS
 Copyright 2026 Josep Maria Blasco
+Licensed under the Apache License, Version 2.0 (LICENSE).
+
+The files for CMS have work of others inside. Their licences are in licenses/.
+
+REXX WASM (and rexx.wasm, rexx.img)
+  Open Object Rexx, trunk r14248, compiled to WebAssembly and changed: the patches are in oorexx/.
+    Copyright (c) 2004-2026 The Rexx Language Association. All rights reserved.
+    Portions Copyright (c) 1995, 2004 IBM Corporation. All rights reserved.
+    Common Public License 1.0: licenses/CPLv1.0.txt
+    This is not a version of ooRexx made or supported by the Rexx Language Association.
+    Source: https://sourceforge.net/projects/oorexx/ (Subversion, main/trunk, revision 14248), and our patches and
+    wasmcms.cpp, in oorexx/, which goes with these files; oorexx/build.sh makes rexx.wasm from all of it.
+    The contributors to ooRexx give no warranty or condition of any kind for it, express or implied, and are not
+    liable for any damages. Any term here that differs from the Common Public License is offered by us alone,
+    and not by any other party.
+    The WebAssembly port of ooRexx began with a patch by Tom Dyer.
+  utf8proc, inside ooRexx: MIT, and the Unicode data licence: licenses/utf8proc.txt
+  The libraries of the wasi-sdk 34 (wasi-libc, libc++, libc++abi, libunwind, compiler-rt):
+    wasi-libc: licenses/wasi-libc.txt; what it has of musl, licenses/musl.txt, and of cloudlibc,
+    licenses/cloudlibc.txt; dlmalloc, by Doug Lea, public domain (CC0)
+    the libraries of LLVM: Apache License 2.0 with LLVM Exceptions, licenses/llvm.txt
+HOLA WASM, PRIMOS WASM, TRIM WASM
+  Ours, with parts of wasi-libc: the same licences.
+WASM TEXT, WASM MODULE
+  Ours, with parts of GCCLIB, the C library of VM/370 Community Edition: by Robert O'Hara, from code by Paul Edwards
+  and Dave Wade; public domain: https://github.com/adesutherland/CMS-370-GCCLIB
+
+REXXCPS (tests/oorexx/cps.rex) is by Mike Cowlishaw. It is here only for tests, and does not go in what is given.

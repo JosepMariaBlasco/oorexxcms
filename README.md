@@ -33,7 +33,7 @@ console and files, with a part of WASI preview 1 (`src/wasi.c`, `src/wfile.c`). 
 
 ```
 wasm hola uno dos
-Hola, Sam. ¿Qué tal? Esto es WebAssembly.
+Hello, CMS. This is WebAssembly. Olé: ¿qué tal, señor?
   1: uno
   2: dos
 0.1 + 0.2 = 0.30000000000000004
@@ -183,7 +183,8 @@ If there is none, as before. It works on a real VM/ESA 2.4: `results/2026-12-23-
 | `oorexx/` | compiling ooRexx for it |
 | `cms/` | preparing and sending the sources; `wfast.asm`, the assembler |
 | `tests/` | the runner of the official tests |
-| `kit/` | for a later CMS: one TEXT, and an EXEC that installs and tries it |
+| `kit/` | for a later CMS: one TEXT, and an EXEC that installs and tries it; `release.sh`, the files to give |
+| `licenses/`, `NOTICE` | of what is not ours |
 
 ## Tests
 
@@ -252,4 +253,7 @@ and, with less that ends in a trap, `results/2026-12-25-storage.txt`.
 
 ## License
 
-Apache License 2.0: see `LICENSE`.
+What is ours: Apache License 2.0, `LICENSE`. But **the files for CMS have work of others inside**: `REXX WASM` is ooRexx
+(Common Public License 1.0, the Rexx Language Association; portions, IBM), changed by the patches of `oorexx/`, with
+utf8proc and the libraries of the wasi-sdk; and `WASM TEXT`, GCCLIB. `NOTICE` says what, whose and where its source is; the
+texts are in `licenses/`. Whoever gets the files gets both: `kit/release.sh` puts them in.
