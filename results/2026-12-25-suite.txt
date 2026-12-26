@@ -17,6 +17,7 @@ WHAT WAS WRONG IN WASM/CMS, and now is not
      six times SysSleep 0.2, TIME('E'):        before: 0.20 0.20 1.19 0.20 0.80 0.20   now: 0.20, all
    Behind it: the failures of Ticker and SysSleep, and that REXXCPS gave 34,000 to 48,000 with the same CPU time. Now both groups
    are good. In a later CMS the same code runs, and so probably the same happened: not seen, and not tried there yet.
+   (It did, and now it does not: 2026-12-26-cms15.txt.)
 2. After the first command of CMS there was no storage, for WASM (whas, wcmd.c; only on VM/370). Before a command CMS is told that
    all over us is taken (fence), and wfree, which counts, then gave 0. So: no new thread (REPLY, START: Error 48.1, ERROR CREATING
    THREAD), and nothing else was translated to instructions of the 370. Now DMSFREE is asked, with the bit of its code

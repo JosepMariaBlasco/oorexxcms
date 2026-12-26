@@ -1,0 +1,19 @@
+The kit with r14403 (made from d5f9a81), on a real VM/ESA 2.4 (CMS level 15), run by the user: 26 December 2026.
+
+CMS15 2, over the kit of before: its steps, 2 to 13, all with rc 0. USERID() (tests/oorexx/usuario.rex) gives the userid, as CP does.
+
+THE CLOCK. tests/oorexx/reloj.rex, five seconds. With the kit of before the time went a second forward and back, as on VM/370
+(2026-12-25-suite.txt, 1): back 5 times, forward 5. With this one, never back in four runs, but once in each, half a second after
+the start, a step of 0.37 to 0.38 s:
+  1,716, 1,727, 1,687 and 1,751 turns    jump 0.488534 0.867769 (one of them)
+  (HEAT=0), one run:    1,860 turns      no jump
+It is not the clock: with (HEAT=0), nothing translated, it is not there. So it is WJIT, translating. On VM/370, looking for steps
+of more than 0.03 s, the same: two in each run, 0.06 and 0.04 s, and none with (HEAT=0) (two runs of each).
+
+SPEED. REXXCPS 2.2, three runs of each, one after another, in the same session:
+                                 clauses per second            mean     T=                     CPU for 100,000 clauses
+  ours, 10 x 30                   9,239   9,327   9,333        9,300    33.45  33.12  33.08    11.07 s
+  native, REXX370 4.02, 10 x 10  24,484  24,494  24,550       24,509     4.05   4.05   4.05     4.05 s
+The native one is 2.6 times as fast by what REXXCPS says, and 2.7 by CPU, where ours has in it to start ooRexx and to translate.
+Ours is tests/oorexx/cps.rex; the native one, the REXXCPS EXEC that was there. The numbers of 23 and 24 December (9,405 and 9,469;
+native, 25,037: 2.7 and 2.6 times) were taken with the clock that jumped, which did not change them much: T= was 32.94 and 32.46.
