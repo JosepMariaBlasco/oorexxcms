@@ -1,6 +1,6 @@
 """Makes WASMKIT BIN: a card *WASMKIT n, n cards with the
 files, and the files, all in cards of 80. RUN: where rexx.wasm is, a snapshot. Usage: mkkit.py wasm.text RUN OUT [no-cps]
-no-cps: without REXXCPS, which is not ours and says no licence: for what is given to others"""
+no-cps: without REXXCPS: for what is given to others"""
 import sys,os,importlib.util
 H=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
 sp=importlib.util.spec_from_file_location('s',H+'cms/send.py'); s=importlib.util.module_from_spec(sp); sp.loader.exec_module(s)

@@ -27,4 +27,13 @@ WASM TEXT, WASM MODULE
   Ours, with parts of GCCLIB, the C library of VM/370 Community Edition: by Robert O'Hara, from code by Paul Edwards
   and Dave Wade; public domain: https://github.com/adesutherland/CMS-370-GCCLIB
 
-REXXCPS (tests/oorexx/cps.rex) is by Mike Cowlishaw. It is here only for tests, and does not go in what is given.
+The patches (oorexx/*.patch)
+  They change files of ooRexx, and have parts of them inside: Common Public License 1.0 too, licenses/CPLv1.0.txt, and
+  the copyrights of ooRexx, above. The Apache License is for what is only ours.
+REXXCPS (tests/oorexx/cps.rex)
+  From the samples of ooRexx (samples/rexxcps.rex), with its counts as arguments and without its first line.
+    Copyright (c) 1981, 2025 Mike Cowlishaw. All rights reserved.
+    Copyright (c) 1995, 2004 IBM Corporation. All rights reserved.
+    Copyright (c) 2005, 2006 Rexx Language Association. All rights reserved.
+    Common Public License 1.0: licenses/CPLv1.0.txt
+  It is here only for tests, and does not go in what is given.

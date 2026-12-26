@@ -259,7 +259,8 @@ and what they are, `results/2026-12-25-suite.txt`.
 
 ## License
 
-What is ours: Apache License 2.0, `LICENSE`. But **the files for CMS have work of others inside**: `REXX WASM` is ooRexx
-(Common Public License 1.0, the Rexx Language Association; portions, IBM), changed by the patches of `oorexx/`, with
+What is only ours: Apache License 2.0, `LICENSE`. The patches of `oorexx/` change files of ooRexx, and are under its licence, the
+Common Public License 1.0; so is REXXCPS, `tests/oorexx/cps.rex`, from the samples of ooRexx. And **the files for CMS have work of others inside**: `REXX WASM` is ooRexx
+(the same licence, the Rexx Language Association; portions, IBM), changed by the patches of `oorexx/`, with
 utf8proc and the libraries of the wasi-sdk; and `WASM TEXT`, GCCLIB. `NOTICE` says what, whose and where its source is; the
 texts are in `licenses/`. Whoever gets the files gets both: `kit/release.sh` puts them in.

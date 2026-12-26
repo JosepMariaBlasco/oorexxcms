@@ -60,7 +60,8 @@ n = 7
 do p_ = 1 to 7
   f = word('HOLA FICH NOMBRES DIR ORDENES RELOJ CPS', p_)
   'STATE' f 'REX A'                       /* CPS may not be there   */
-  if rc = 0 & from <= n then call run n, 'REXX' f'.REX'
+  a = ''; if f = 'CPS' then a = ' 10 30'  /* or it does 100 x 100   */
+  if rc = 0 & from <= n then call run n, 'REXX' f'.REX'a
   n = n + 1
 end
 call out '=== the end'

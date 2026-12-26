@@ -8,6 +8,7 @@ cp "$W/rexx.wasm" "$W/rexx.img" .; mkdir n; cp "$H"/tests/oorexx/*.rex "$H"/test
 WASMSNAP=mem.bin ./wasm rexx.wasm x
 python3 "$H/oorexx/snapshot.py" rexx.wasm mem.bin n/rexx.wasm >/dev/null
 for r in hola hilos arbol fich formas hondo hueco nombres otros pila pila2 dir ordenes carga cps none; do
-  (cd n; printf 'one\ntwo\nthree\n' | WASMCODE="$T/code.bin" timeout 200 ../wasm rexx.wasm $r.rex >/dev/null 2>&1 || true)
+  a=; [ $r != cps ] || a="10 30"       # by itself REXXCPS does 100 x 100
+  (cd n; printf 'one\ntwo\nthree\n' | WASMCODE="$T/code.bin" timeout 200 ../wasm rexx.wasm $r.rex $a >/dev/null 2>&1 || true)
 done
 python3 "$H/oorexx/snapshot.py" rexx.wasm mem.bin "$O" code.bin; rm -r "$T"

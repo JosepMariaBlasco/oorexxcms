@@ -1,0 +1,14 @@
+REXXCPS, the one of ooRexx, 26 December 2026. tests/oorexx/cps.rex was the one of VM/370 CE, which says no licence; now it is
+samples/rexxcps.rex of ooRexx (Common Public License), 2.2 too, with two changes: its counts can be given as arguments, and its
+first line (#!) is out, for the REXX of CMS wants a comment there. The 1,000 clauses that it times are the same ones.
+
+What is different: with no arguments it does 100 x 100, not 10 x 30, which is 33 times as much. The results here are of 10 x 30, or
+of 10 x 100: always give them. If all took less than a second it does it again with a bigger count. It does not spool the console.
+
+The same measure? ooRexx r14398 with our patches, the snapshot, kit/wasm.text in tests/esa/esa.c, 32 MB, 10 x 30:
+                          instructions     clauses per second, by the clock of this machine
+  the one of VM/370 CE     781,726,142     42,966
+  the one of ooRexx        788,848,233     43,103
+0.9 % more instructions in all. So the results from before can be compared with those of now.
+On Linux: 347,455 and 345,905; with 100 x 100, 344,594, and 344,146 the one of ooRexx with no change.
+Not tried: VM/370 itself, bREXX, or a real later CMS.
