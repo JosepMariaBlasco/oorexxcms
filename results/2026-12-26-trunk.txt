@@ -1,0 +1,26 @@
+From r14380 to r14403, 26 December 2026. Three findings of ours are in trunk now (#2340, #2341, #2342), and these patches are gone:
+
+  directory-stack.patch   all of it: #2340 (main r14390) asks for the stack of the host every 8 levels, where ours asked in each
+  wasi-files.patch        the empty name: #2341 (r14394). What is left: WASI has no permissions
+  storage.patch           FileNameBuffer and the buffer of a stream: #2342 (r14396). And two more, not needed since then: the storage kept
+                          for new (MemorySupport.cpp), and the look for room before a stream is made (StreamNative.cpp)
+
+Is every 8 levels often enough? Yes, here: Error 11.1 with SUPPLIER and with ALLITEMS, on Linux and on VM/370; and with SUPPLIER in three
+threads (stacks of 256 KB), and after 0, 50, 300 and 900 calls. On VM/370 with (HEAT=0) too.
+SysFileExists(""), SysIsFileDirectory(""), SysRmDir(""): 0 0 2, on both.
+
+LITTLE STORAGE. Linux, pages of 64 KB (112 128 144 160), tests/failures/errors, or X: did not end. "Before": r14380 with all of our patch.
+r14400 with the two that are not needed ("with") and without them ("without", which stays):
+            before                              with                                without
+  Array     148/0/5  0/4  0/1  0/0              148/0/4  0/4  0/1  0/0              148/0/4  0/4  0/1  0/0
+  CALL      59/3/12, the four                   X, and three 59/3/12                59/3/12, the four
+  PARSE     X  683/0/4  1/0  1/0                X  683/1/2  1/0  1/0                X  683/1/2  1/0  1/0
+  RAISE     41/0/4, the four                    41/0/4, the four                    41/0/4, the four
+  Stream    X  147/31/18  32/16  32/16          X  147/31/18  32/16  32/16          X  147/31/18  32/16  32/16
+  storage.rex, exhaustions (100 to 160)         30 15 15 16 16                      30 16 16 17 17
+  small, large (the tests of #2324)             10 of 10                            10 of 10
+VM/370: small and large end well; storage.rex, 16 (17 before).
+
+THE SUITE ON LINUX (test r14404), r14400: 373 groups, 312 with no failure, 23,389 tests, 376 failures and errors. New ones: two of Stream,
+TEST_DISK_FULL and TEST_DISK_FULL_REOPEN, which want .RexxInfo~executable (.nil here); and SysStemSort TEST_HUGE_COUNT, which is #2299 and passes
+with r14403.

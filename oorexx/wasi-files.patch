@@ -13,33 +13,3 @@
          // a FIFO or a socket is also a transient
          if (S_ISFIFO(fileInfo.st_mode) || S_ISSOCK(fileInfo.st_mode))
          {
---- a/interpreter/platform/unix/SysFileSystem.cpp
-+++ b/interpreter/platform/unix/SysFileSystem.cpp
-@@ -846,6 +846,13 @@
-  */
- bool SysFileSystem::isDirectory(const char *name)
- {
-+#if defined(__wasi__)
-+    // for stat() of wasi-libc, no name is the current directory
-+    if (*name == '\0')
-+    {
-+        return false;
-+    }
-+#endif
-     struct stat64 finfo;                 /* return buf for the finfo   */
- 
-     int rc = stat64(name, &finfo);       /* read the info about it     */
-@@ -966,6 +973,13 @@
-  */
- bool SysFileSystem::exists(const char *name)
- {
-+#if defined(__wasi__)
-+    // for stat() of wasi-libc, no name is the current directory
-+    if (*name == '\0')
-+    {
-+        return false;
-+    }
-+#endif
-     struct stat64 finfo;                 /* return buf for the finfo   */
- 
- #if defined(ORX_WASM)

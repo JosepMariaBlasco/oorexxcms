@@ -1,7 +1,7 @@
 ooRexx for CMS (WASM/CMS)                                     26 December 2026
 ==============================================================================
 
-This is ooRexx 5.3.0 beta (trunk, r14380), compiled to WebAssembly, and WASM,
+This is ooRexx 5.3.0 beta (trunk, r14403), compiled to WebAssembly, and WASM,
 a command that runs WebAssembly programs in CMS. It was made for VM/370, and
 it also runs on VM/ESA 2.4 (CMS level 15), in an ordinary user's machine.
 Nothing needs privileges, and nothing is written outside the A disk.
