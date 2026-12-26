@@ -1,0 +1,1 @@
+cd /home/claude/esa; ./${E:-prof} -m ${2:-32} -x ../project/tests/oorexx/cps.rex=CPS.REX -t ../ob/snap.wasm=REXX.WASM $1 wasm rexx cps.rex 10 30 2>&1 | grep -v 'SVC 120.*->' | tail -${3:-7} | cut -c1-150

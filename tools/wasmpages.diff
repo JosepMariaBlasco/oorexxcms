@@ -1,0 +1,10 @@
+--- project/src/wmem.c	2026-12-25 19:24:26.150160994 +0100
++++ t/srcl/wmem.c	2026-12-25 19:50:12.867241752 +0100
+@@ -115,6 +115,7 @@
+     u32 old = m->pages;
+     if (n > 65535u - old || (m->max != NOMAX && n > m->max - old))
+         return 0xFFFFFFFFu;
++    { char *e = getenv("WASMPAGES"); if (e && old + n > (u32)atoi(e)) return 0xFFFFFFFFu; }
+     if (m->fix && old + n > (m->cap ? m->cap : wall) >> 16) return 0xFFFFFFFFu;
+     m->pages = old + n; m->size = m->pages << 16;
+     if (m->fix && !m->cap) m->have = m->size;    /* never more than that */

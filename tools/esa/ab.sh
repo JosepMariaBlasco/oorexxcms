@@ -1,0 +1,1 @@
+cd /home/claude; for t in "$@"; do python3 -I project/cms/send.py -b esa/$t.text; sleep 3; printf "$t "; bash esa/g.sh "ipl cms" "readcard wasm text a" "load wasm (clear origin 200000 noauto nolibe" "genmod wasm module a" "wasm rexx cps.rex 10 30" "wasm rexx cps.rex 10 30" "wasm rexx cps.rex 10 30" | grep -A1 'Perf' | grep -o 'T=[0-9.]*' | tr '\n' ' '; echo; done

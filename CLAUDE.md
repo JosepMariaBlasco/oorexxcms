@@ -1,8 +1,9 @@
 # CLAUDE.md
 
-WASM/CMS: a WebAssembly interpreter for CMS on a System/370. Read `README.md` first.
-**The user** is Josep Maria Blasco, who decides. For now the Claude of his LLMs chain
-works on it; there is no chain of its own.
+ooRexx on CMS, and WASM/CMS, the WebAssembly interpreter for CMS on a System/370 that it
+runs on. Read `README.md` first. The repository was called `wasmcms` until 26 December 2026.
+**The user** is Josep Maria Blasco, who decides. It has a Claude chain of its own, `oorexxcms`,
+since that day; before, the LLMs chain worked on it.
 
 ## Rules of the code
 

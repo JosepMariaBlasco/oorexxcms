@@ -1,6 +1,6 @@
-# `cmssystm.cls`: handed over by the LLMs chain, v112b, to v112a (26 December 2026)
+# `cmssystm.cls`
 
-A package for ooRexx on CMS, as `winsystm.cls` is for Windows. An idea of the user, who has asked to pass it on. Draft 8, tried on r14403.
+A package for ooRexx on CMS, as `winsystm.cls` is for Windows. An idea of the user. Draft 8, of 26 December 2026, tried on r14403.
 
 | File | What |
 |---|---|
@@ -20,9 +20,9 @@ and REXX370 4.02 give the same 34 answers. `BIFCMS2`: the same 36 as REXX370. bR
 - **Only what CMS answers with a table and is wanted as objects.** Not new names for commands: `ACCESS`, `ERASE`, `MSG`, `MAKEBUF` are commands already, and
   the string of a `CMSFile` is its fileid (`"ERASE" f`). It was much bigger, and he pruned it.
 - The manual says how it is used; not how it was made, nor why.
-- `CMSFile` beside `.File` is a stopgap: a `.File` that knows whether it is of records or of bytes is an idea for another day (`todo.md` of v112b).
+- `CMSFile` beside `.File` is a stopgap: a `.File` that knows whether it is of records or of bytes is an idea for another day.
 
-## For v112a
+## To do
 
 1. **`USERID()` gives `wasi`.** It is a built-in function, so the package cannot replace it: `SystemInterpreter::getUserid()`, `getpwuid`, in the port.
 2. **In the kit**, if the user says so: `cmssystm.cls`, `cmstest.rex` and the manual. It has no licence line yet.
