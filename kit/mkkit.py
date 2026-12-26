@@ -8,7 +8,7 @@ text,run,out=sys.argv[1:4]
 F=[('WASM','TEXT',open(text,'rb').read())]
 for n in ('hola','hilos','primos'): F.append((n,'WASM',open(H+'examples/%s.wasm'%n,'rb').read()))
 F.append(('REXX','WASM',open(run+'/rexx.wasm','rb').read()))
-for n in ('hola.rex','fich.rex','nombres.rex','dir.rex','ordenes.rex','cps.rex','holaexec.exec'):
+for n in ('hola.rex','fich.rex','nombres.rex','dir.rex','ordenes.rex','reloj.rex','cps.rex','holaexec.exec'):
     if n=='cps.rex' and sys.argv[4:]==['no-cps']: continue
     a,b=n.split('.'); F.append((a,b,s.cards(open(H+'tests/oorexx/'+n,encoding='utf-8').read().rstrip('\n').split('\n'))))
 F.append(('OOREXX','EXEC',s.cards(open(H+'kit/oorexx.exec').read().rstrip('\n').split('\n'))))
