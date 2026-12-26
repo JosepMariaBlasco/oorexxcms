@@ -43,6 +43,6 @@ It took 7.4 s of CPU, most of it to start. On VM/370 (hola.rex), CPU in ms, by D
   the rest                                        140      125
   Ready; T=                                      0.93     0.67   (noise: about 20 %)
 
-25 December 2026, 16:01, the same VM/ESA, with the files given to its owner (a76fe88: oorexx/storage.patch, 8e278fb).
+25 December 2026, 16:01, the same VM/ESA, with the files to give (a76fe88: oorexx/storage.patch, 8e278fb).
 Run by the user: CMS15 2, its 12 steps to the end, and no *** in CMS15 RESULTS. REXXCPS 10 x 30: 9,405, T=32.94/33.07 (on
-24 December, 9,469 and T=32.46). The system runs in Hercules on a Raspberry Pi, says its owner.
+24 December, 9,469 and T=32.46). The system runs in Hercules.

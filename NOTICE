@@ -5,12 +5,12 @@ Licensed under the Apache License, Version 2.0 (LICENSE).
 The files for CMS have work of others inside. Their licences are in licenses/.
 
 REXX WASM (and rexx.wasm, rexx.img)
-  Open Object Rexx, trunk r14248, compiled to WebAssembly and changed: the patches are in oorexx/.
+  Open Object Rexx, trunk r14403, compiled to WebAssembly and changed: the patches are in oorexx/.
     Copyright (c) 2004-2026 The Rexx Language Association. All rights reserved.
     Portions Copyright (c) 1995, 2004 IBM Corporation. All rights reserved.
     Common Public License 1.0: licenses/CPLv1.0.txt
     This is not a version of ooRexx made or supported by the Rexx Language Association.
-    Source: https://sourceforge.net/projects/oorexx/ (Subversion, main/trunk, revision 14248), and our patches and
+    Source: https://sourceforge.net/projects/oorexx/ (Subversion, main/trunk, revision 14403), and our patches and
     wasmcms.cpp, in oorexx/, which goes with these files; oorexx/build.sh makes rexx.wasm from all of it.
     The contributors to ooRexx give no warranty or condition of any kind for it, express or implied, and are not
     liable for any damages. Any term here that differs from the Common Public License is offered by us alone,

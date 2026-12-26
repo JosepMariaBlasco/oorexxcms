@@ -16,8 +16,8 @@ and DateTime, which did not end in the 200 s that it had, with the machine busy.
 VM/370: hola, fich, nombres, hondo, hilos, cps, and Directory (58 tests, no failure). The whole suite there: at the end.
 Not tried: a real later CMS.
 
-THREE PATCHES FOR #2324, over r14380 with our other patches: "none"; "2324", oorexx-bugs patches/bug-2324; "after", patches/
-storage-after-2324; "ours", storage.patch. Linux, pages of 64 KB (100 112 128 144 160; the groups, from 112):
+THREE PATCHES FOR #2324, over r14380 with our other patches: "none"; "2324", the patch of the ticket; "after", one to go
+over it; "ours", storage.patch. Linux, pages of 64 KB (100 112 128 144 160; the groups, from 112):
                                           none       2324       after      ours
   small, large (the tests of 2324)        0 of 10    10 of 10   10 of 10   10 of 10
   storage.rex, exhaustions after "first"  0          0          0          30 with 100 pages; 15 or 16

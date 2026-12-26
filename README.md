@@ -185,6 +185,9 @@ If there is none, as before. It works on a real VM/ESA 2.4: `results/2026-12-23-
 | `cms/` | preparing and sending the sources; `wfast.asm`, the assembler |
 | `tests/` | the runner of the official tests |
 | `kit/` | for a later CMS: one TEXT, and an EXEC that installs and tries it; `release.sh`, the files to give |
+| `cmssystm/` | `cmssystm.cls`, a package of classes for CMS; a draft |
+| `tools/` | scripts to build, test and measure, as they were used |
+| `results/` | what was measured and tested, by date |
 | `licenses/`, `NOTICE` | of what is not ours |
 
 ## Tests
@@ -250,8 +253,9 @@ speed: `results/2026-12-22-speed.txt`.
 
 Programs to try, in `tests/oorexx/`; what they give, in `results/2026-12-22-oorexx.txt`.
 
-**The test suite of ooRexx** runs on VM/370, group by group (`tests/suite/`): of the 370 groups of the language and its classes, 300
-with no failure; 21,909 tests, of which 396 fail, for want of a shell, of Unix or of storage: `results/2026-12-25-suite.txt`.
+**The test suite of ooRexx** runs on VM/370, group by group (`tests/suite/`): of the 371 groups of the language and its classes that end, 300
+with no failure; 22,023 tests, with 430 failures and errors, most for want of a shell, of Unix or of storage: `results/2026-12-26-trunk.txt`,
+and what they are, `results/2026-12-25-suite.txt`.
 
 ## License
 

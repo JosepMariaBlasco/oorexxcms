@@ -97,12 +97,12 @@ On the real VM/ESA 2.4, run by the user, REXXCPS 10 x 30, clauses per second and
 So 10 % less CPU. The native REXX (25,037) is now 2.6 times as fast as ours; on 23 December, 5.8.
 To know which module there is: LISTFILE WASM MODULE A (LABEL. The one of midday has 93 blocks; this one, over 100.
 
-More pairs on the VM/370 of the user (a Surface Pro 10, Windows), REXXCPS 10 x 100, CPU, bREXX and then ours:
+More pairs on the VM/370 of the user (a PC with Windows), REXXCPS 10 x 100, CPU, bREXX and then ours:
   15:50   29.17   26.89        16:11   27.79   24.88        16:11   16.16   14.87
 Ours takes 8, 10 and 8 % less. The machine itself goes up to 1.7 times faster from one pair to another, so only the
 two of a pair can be compared. Ours always ran second: a pair the other way round is still to be done.
 
-The other way round, and with no jumps of the machine. The same Surface, the same REXXCPS 10 x 100, CPU (T=), s:
+The other way round, and with no jumps of the machine. The same PC, the same REXXCPS 10 x 100, CPU (T=), s:
   16:24   ours first     bREXX 27.98   ours 26.54     5 % less
   then: powercfg /powerthrottling disable /path C:\Hercules\hercules.exe, and Hercules started again
   16:33   ours first     bREXX 14.99   ours 14.10     6 % less
@@ -111,6 +111,6 @@ The order does not matter. The two pairs of 16:33 are the steadiest there are: t
 8 to 10 % of the pairs above. The machine was in its fast state for the four runs. That powercfg is the cause is
 likely, but not proved: Hercules was started again too, and there was a fast pair before (16:11).
 
-25 December, 15:35, the same Surface, another start of Windows and of Hercules, REXXCPS 10 x 100, T=:
+25 December, 15:35, the same PC, another start of Windows and of Hercules, REXXCPS 10 x 100, T=:
   ours 14.26 (with oorexx/storage.patch and 8e278fb), then bREXX 14.98: 5 % less, as in the pairs of 16:33. It is still
   in its fast state: since powercfg, no slow run has been seen.

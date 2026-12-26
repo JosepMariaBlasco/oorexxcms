@@ -25,8 +25,7 @@ WHAT WAS WRONG IN WASM/CMS, and now is not
      threads at once in a small program, with no command:            before: 7                      now: 8
 3. ARRAYIN gave the lines of more than 511 characters in pieces (oorexx/wasi-files.patch). Two causes in ooRexx: WASI has no
    permissions, so ooRexx thought that no file could be read, and that it was always at its end; and the mark of the end was not
-   taken off when it goes back in the file. The second is in native ooRexx on Unix too, with NOBUFFER (r14372): sent to the ooRexx bugs
-   chain, oorexx-bridges, oorexx-bugs/2026-12-25-arrayin-splits-long-lines.md.
+   taken off when it goes back in the file. The second is in native ooRexx on Unix too, with NOBUFFER (r14372): a defect of ooRexx itself.
 4. Small ones: .File~temporaryPath was /tmp, which cannot be here: now /a (TMPDIR). /hola.rex/ was a file: now it does not exist. No
    name at all ("") was the current directory for SysFileExists and SysIsFileDirectory. SysRmDir and SysMkDir say why not.
 
