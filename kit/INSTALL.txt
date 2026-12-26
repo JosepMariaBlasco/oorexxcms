@@ -67,6 +67,10 @@ What to expect
   - Speed. On the VM/ESA where we tried it, REXXCPS gives some 9,300 clauses
     per second, and the native REXX 24,500: 2.6 times as many. (Measured on
     26 December. On the 23rd it was 5.8 times.)
+    To measure yours, with REXXCPS, which is here as CPS REX:
+      WASM REXX CPS.REX 10 30
+    It took half a minute there. Always give it the 10 and the 30: without
+    them it does 100 x 100, 33 times as much.
   - The test suite of ooRexx, the part of the language and its classes, was
     run on VM/370: 300 of 371 groups with no failure. Most of what fails
     wants a Unix shell, Unix names, or more storage than there is there.

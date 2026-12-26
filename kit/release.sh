@@ -5,7 +5,7 @@
 set -e
 H=$(cd "$(dirname "$0")/.." && pwd); T=$(mktemp -d); N=$(basename "$3" .zip); D=$T/$N; O=$(realpath "$(dirname "$3")")/$(basename "$3")
 REV=${REV:-$(sed -n 's/.*REV:-\([0-9]*\)}.*/\1/p' "$H/oorexx/build.sh")}; [ -n "$REV" ]
-mkdir -p "$D/oorexx"; python3 "$H/kit/mkkit.py" "$1" "$2" "$D/WASMKIT.BIN" no-cps
+mkdir -p "$D/oorexx"; python3 "$H/kit/mkkit.py" "$1" "$2" "$D/WASMKIT.BIN"
 cp "$H/kit/cms15.exec" "$D/CMS15.EXEC"; sed -i 's/\r$//; s/$/\r/' "$D/CMS15.EXEC"
 S=$(stat -c %s "$D/WASMKIT.BIN"); sed "s/@SIZE@/$S/; s/@RECS@/$((S/80))/; s/trunk, r[0-9]*/trunk, r$REV/; s/\$/\r/" "$H/kit/INSTALL.txt" > "$D/README.txt"
 cp "$H/LICENSE" "$D"; sed "s/trunk r[0-9]*/trunk r$REV/; s/revision [0-9]*/revision $REV/" "$H/NOTICE" > "$D/NOTICE"
