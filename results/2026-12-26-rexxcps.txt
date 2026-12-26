@@ -11,4 +11,20 @@ The same measure? ooRexx r14398 with our patches, the snapshot, kit/wasm.text in
   the one of ooRexx        788,848,233     43,103
 0.9 % more instructions in all. So the results from before can be compared with those of now.
 On Linux: 347,455 and 345,905; with 100 x 100, 344,594, and 344,146 the one of ooRexx with no change.
-Not tried: VM/370 itself, bREXX, or a real later CMS.
+
+On VM/370 CE V1R1.2 itself (Hercules 3.13, on Linux), the same day, r14403, the kit made from 397fc94: it works, with ooRexx and with
+bREXX 1.0.1. 10 x 30, three rounds, one after another in this order; CPU seconds of the whole command (the virtual T= of CMS):
+                               round 1   round 2   round 3   mean
+  ooRexx, the one of ooRexx       5.90      6.08      6.01   6.00
+  ooRexx, the one of VM/370 CE    6.14      6.02      6.28   6.15
+  bREXX,  the one of ooRexx       5.76      5.66      5.03   5.48
+  bREXX,  the one of VM/370 CE    5.95      5.06      4.86   5.29
+The difference between the two programs is less than that between two runs of one, so here too the results from before can be compared.
+What it says, in clauses per second: ooRexx, 51,594 to 52,902; bREXX, 25,564 to 29,982, half of what it does: its clock goes at
+twice the speed. Not tried: 100 x 100 on CMS, or a real later CMS.
+
+USERID() (24b3670), on the same VM/370: tests/oorexx/usuario.rex
+  userid: CMSUSER
+  as CP: yes
+  stack: ONE 0
+CP QUERY USERID says CMSUSER AT VM370CE. The stack is as it was, and the 13 steps of kit/cms15.exec end with rc 0.
