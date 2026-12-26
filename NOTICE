@@ -1,6 +1,6 @@
 WASM/CMS
 Copyright 2026 Josep Maria Blasco
-Licensed under the Apache License, Version 2.0 (LICENSE).
+Licensed under the Apache License, Version 2.0 (LICENSE), but for CMSSYSTM CLS and CMSTEST REX, below.
 
 The files for CMS have work of others inside. Their licences are in licenses/.
 
@@ -30,6 +30,9 @@ WASM TEXT, WASM MODULE
 The patches (oorexx/*.patch)
   They change files of ooRexx, and have parts of them inside: Common Public License 1.0 too, licenses/CPLv1.0.txt, and
   the copyrights of ooRexx, above. The Apache License is for what is only ours.
+CMSSYSTM CLS, CMSTEST REX, cmssystm.md (all of cmssystm/)
+  Ours, but under the Common Public License 1.0, as ooRexx: licenses/CPLv1.0.txt
+    Copyright (c) 2026 Josep Maria Blasco. All rights reserved.
 CPS REX (REXXCPS; tests/oorexx/cps.rex)
   From the samples of ooRexx (samples/rexxcps.rex), with its counts as arguments and without its first line.
     Copyright (c) 1981, 2025 Mike Cowlishaw. All rights reserved.

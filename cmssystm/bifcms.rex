@@ -1,4 +1,7 @@
 /* BIFCMS REX: BIFCMS EXEC, for ooRexx, with the package                  */
+/* Copyright (c) 2026 Josep Maria Blasco. All rights reserved.            */
+/* Under the Common Public License 1.0:                                   */
+/* https://www.oorexx.org/license.html                                    */
 parse version v; say 'version:' v
 call s 'find 1', find('now is the time', 'is the time')
 call s 'find 2', find('now is  the time', 'is    the')

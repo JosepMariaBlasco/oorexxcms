@@ -72,7 +72,7 @@ check: procedure                        /* nothing of yours is erased */
   f = 'WASM TEXT, WASM MODULE, HOLA WASM, HILOS WASM, PRIMOS WASM,',
     'REXX WASM, HOLA REX, FICH REX, NOMBRES REX,',
     'DIR REX, ORDENES REX, RELOJ REX, CPS REX, HOLAEXEC EXEC,',
-    'OOREXX EXEC,',
+    'CMSSYSTM CLS, CMSTEST REX, OOREXX EXEC,',
     'CMS15 RESULTS,'
   bad = 0
   do while f <> ''

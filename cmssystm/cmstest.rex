@@ -1,5 +1,8 @@
 /* CMSTEST REX: CMSSYSTM CLS, tried.  It makes and erases ZQ* files in A,    */
 /* sends one to its own reader, and leaves the rest as it was.               */
+/* Copyright (c) 2026 Josep Maria Blasco. All rights reserved.               */
+/* Under the Common Public License 1.0:                                      */
+/* https://www.oorexx.org/license.html                                       */
 .local~bad = 0; .local~good = 0
 address command
 parse value diag(8, "QUERY USERID") with me . node "15"x

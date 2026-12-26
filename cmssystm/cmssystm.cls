@@ -1,5 +1,9 @@
 /* CMSSYSTM CLS: classes for CMS, as WINSYSTM.CLS is for Windows.  DRAFT 8.  */
 /*                                                                           */
+/* Copyright (c) 2026 Josep Maria Blasco. All rights reserved.               */
+/* Under the Common Public License 1.0:                                      */
+/* https://www.oorexx.org/license.html                                       */
+/*                                                                           */
 /* Nothing here reads the text of a message, which may be in any language:   */
 /* what happened is told by the return code.  Answers which are data are     */
 /* read by position, as the manuals give them, and a line is data only if    */

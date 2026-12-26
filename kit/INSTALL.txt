@@ -13,6 +13,7 @@ What there is here
 ------------------
   WASMKIT.BIN   everything for CMS, in one binary file (@SIZE@ bytes)
   CMS15.EXEC    the installer, a text file
+  cmssystm.md   the manual of CMSSYSTM CLS: classes and functions for CMS
   LICENSE, NOTICE, licenses/   whose is what. ooRexx is under the Common
                 Public License 1.0
   oorexx/       our changes to ooRexx, and how it is compiled
@@ -44,7 +45,7 @@ How to install it
 
   3. ERASE WASMKIT BIN A
      You can erase WASM TEXT A too. ooRexx is WASM MODULE, REXX WASM and
-     OOREXX EXEC.
+     OOREXX EXEC; and CMSSYSTM CLS, if your programs use it.
 
 How to use it
 -------------
@@ -61,6 +62,16 @@ How to use it
     machine code. If something goes wrong, please try this too.
   - A file of type ORX is taken as it is, in UTF-8, and not as text of CMS:
     for a program written in CMS, use another type.
+
+CMSSYSTM CLS
+------------
+  With ::requires "cmssystm.cls" a program has classes for the disks, the files
+  and the reader, and the functions of the REXX of CMS that ooRexx has not:
+  FIND, INDEX, JUSTIFY, DIAG(8), DIAGRC(8) and STORAGE(). It is a draft:
+  names may change. cmssystm.md is its manual. To try it:
+    OOREXX CMSTEST
+  It has to end with "30 good, 0 bad". It makes and erases files ZQ* in A,
+  sends one to your own reader, and leaves the punch as SPOOL PUNCH OFF.
 
 What to expect
 --------------

@@ -10,7 +10,7 @@ cp "$H/kit/cms15.exec" "$D/CMS15.EXEC"; sed -i 's/\r$//; s/$/\r/' "$D/CMS15.EXEC
 S=$(stat -c %s "$D/WASMKIT.BIN"); sed "s/@SIZE@/$S/; s/@RECS@/$((S/80))/; s/trunk, r[0-9]*/trunk, r$REV/; s/\$/\r/" "$H/kit/INSTALL.txt" > "$D/README.txt"
 cp "$H/LICENSE" "$D"; sed "s/trunk r[0-9]*/trunk r$REV/; s/revision [0-9]*/revision $REV/" "$H/NOTICE" > "$D/NOTICE"
 grep -q "trunk, r$REV" "$D/README.txt"; grep -q "trunk r$REV" "$D/NOTICE"; grep -q "revision $REV" "$D/NOTICE"
-cp -r "$H/licenses" "$D"
+cp -r "$H/licenses" "$D"; sed 's/$/\r/' "$H/cmssystm/cmssystm.md" > "$D/cmssystm.md"
 cp "$H"/oorexx/{build.sh,snapshot.sh,snapshot.py,wasmcms.cpp} "$H"/oorexx/*.patch "$D/oorexx"
 (cd "$D" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS)
 rm -f "$O"; (cd "$T" && zip -qr "$O" "$N"); rm -r "$T"; unzip -l "$O"

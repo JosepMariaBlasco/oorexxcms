@@ -99,3 +99,7 @@ They give the same as REXX370.
 ## Tried on
 
 VM/370 Community Edition V1 R1.2, and VM/ESA 2.4 (CMS level 15). Not tried with SFS.
+
+## License
+
+Copyright (c) 2026 Josep Maria Blasco. All rights reserved. Under the Common Public License 1.0, as ooRexx.

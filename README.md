@@ -185,7 +185,7 @@ If there is none, as before. It works on a real VM/ESA 2.4: `results/2026-12-23-
 | `cms/` | preparing and sending the sources; `wfast.asm`, the assembler |
 | `tests/` | the runner of the official tests |
 | `kit/` | for a later CMS: one TEXT, and an EXEC that installs and tries it; `release.sh`, the files to give |
-| `cmssystm/` | `cmssystm.cls`, a package of classes for CMS; a draft |
+| `cmssystm/` | `cmssystm.cls`, a package of classes and functions for CMS, and its manual; in the kit |
 | `tools/` | scripts to build, test and measure, as they were used |
 | `results/` | what was measured and tested, by date |
 | `licenses/`, `NOTICE` | of what is not ours |
@@ -254,12 +254,12 @@ speed: `results/2026-12-22-speed.txt`.
 Programs to try, in `tests/oorexx/`; what they give, in `results/2026-12-22-oorexx.txt`.
 
 **The test suite of ooRexx** runs on VM/370, group by group (`tests/suite/`): of the 371 groups of the language and its classes that end, 300
-with no failure; 22,023 tests, with 430 failures and errors, most for want of a shell, of Unix or of storage: `results/2026-12-26-trunk.txt`,
+with no failure; 22,023 tests, with 430 failures and errors, most for want of a Unix shell (CMS is the one here), of other things of Unix, or of storage: `results/2026-12-26-trunk.txt`,
 and what they are, `results/2026-12-25-suite.txt`.
 
 ## License
 
-What is only ours: Apache License 2.0, `LICENSE`. The patches of `oorexx/` change files of ooRexx, and are under its licence, the
+What is only ours: Apache License 2.0, `LICENSE`; but `cmssystm/`, the Common Public License 1.0. The patches of `oorexx/` change files of ooRexx, and are under its licence, the
 Common Public License 1.0; so is REXXCPS, `tests/oorexx/cps.rex`, from the samples of ooRexx. And **the files for CMS have work of others inside**: `REXX WASM` is ooRexx
 (the same licence, the Rexx Language Association; portions, IBM), changed by the patches of `oorexx/`, with
 utf8proc and the libraries of the wasi-sdk; and `WASM TEXT`, GCCLIB. `NOTICE` says what, whose and where its source is; the
