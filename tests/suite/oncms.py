@@ -1,6 +1,6 @@
 """The groups on VM/370: CMSPY=cms.py oncms.py OUT OPTIONS g001 g002...     OPTIONS: "" or MEM=n; results in OUT/cms
 Before: cards.py OUT/cards OUT/files/*, and on the disk A, as they are (send.py -b), OOTEST FRM, OOREXXU CLS, FILEUTIL CLS and
-the ZT* CLS; as text, the REX of OUT/files; and ECHO, SET, SLEEP and TYPE EXEC, which only do EXIT 127: those are commands
+the ZT* CLS; as text, the REX of OUT/files; ZQCMD EXEC (zqcmd.exec, for tocms.py); and ECHO, SET, SLEEP and TYPE EXEC, which only do EXIT 127: those are commands
 of CP, and the suite thinks of a shell (ECHO takes the terminal)."""
 import subprocess,sys,re,time,os     # then: compare.py OUT, and why.py OUT
 S,opt=sys.argv[1:3]; D=S+'/cms'; gs=sys.argv[3:]; C=os.environ['CMSPY']; H=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); os.makedirs(D,exist_ok=True)

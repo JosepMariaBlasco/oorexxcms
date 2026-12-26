@@ -1,10 +1,12 @@
 """The test suite of ooRexx (test/trunk, exported with svn) for a system with names of eight letters:
 prep.py TESTTRUNK OUT      makes OUT/files: g001.tst..., with the framework, and OUT/index.txt: name, group.
 What changes, always with the same number of lines before: the names of the files in ::requires; no rxregexp, a library which only
-looks for files; the directory of the framework; and CMS is one more host which is neither Unix nor Windows.
+looks for files; the directory of the framework; CMS is one more host which is neither Unix nor Windows;
+and the commands (tocms.py, a hack), with the tests which are not for CMS (notcms.txt), not run.
 And the names of the files that the tests make: those written in them, here, always the same for each (LONG); the
 others, when they are made (shortName)."""
-import sys,os,re
+import sys,os,re,importlib.util
+sp=importlib.util.spec_from_file_location('c',os.path.dirname(os.path.abspath(__file__))+'/tocms.py'); c=importlib.util.module_from_spec(sp); sp.loader.exec_module(c)
 T,O=sys.argv[1:]; F=O+'/files'; os.makedirs(F,exist_ok=True)
 rd=lambda p:open(p,'rb').read()
 def sub(b,*rs):
@@ -58,11 +60,11 @@ B=T+'/ooRexx/base'; L=[]
 for d,_,fs in os.walk(B): L+=[os.path.relpath(d+'/'+f,B) for f in fs if f.endswith('.testGroup')]
 ix=open(O+'/index.txt','w')
 for i,g in enumerate(sorted(L),1):
-    n='g%03d'%i; out[n+'.tst']=names(req(rd(B+'/'+g))); ix.write('%s %s\n'%(n,g))
+    n='g%03d'%i; out[n+'.tst']=names(req(c.adapt(g,rd(B+'/'+g).replace(b'\r\n',b'\n')))); ix.write('%s %s\n'%(n,g))
 for n,b in out.items(): open(F+'/'+n,'wb').write(b.replace(b'\r\n',b'\n'))
 for d,_,fs in os.walk(B):    # and the few files that come with them
     for f in fs:
         n=names(f.encode()).decode()
         if not f.endswith('.testGroup') and ok(n.encode()): n=n.lower(); out[n]=names(rd(d+'/'+f)); open(F+'/'+n,'wb').write(out[n]); print(f,n)
 open(O+'/names.txt','wb').write(b''.join(v+b' '+k+b'\n' for k,v in LONG.items()))
-print(len(L),'groups,',len(LONG),'names')
+print(len(L),'groups,',len(LONG),'names,',sum(map(len,c.NOT.values())),'tests not for CMS')

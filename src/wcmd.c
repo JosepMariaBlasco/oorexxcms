@@ -257,22 +257,52 @@ static int cp(char *s, int fl)
     if (fl & F_OUT) outto("CP ANSWERS\n", 11); else puts("CP ANSWERS");
     return 0;
 }
-static int cmscmd(char *s, int kind)
+#define NSTK 2000
+static char *stk[NSTK]; static int nstk;
+static int sget(char *b);
+/* a line to the terminal, or to what the caller has of the output */
+static char sayb[200000]; static u32 nsay;
+static void say(char *s, int out)
 {
-    (void)kind;
-    if (!strncmp(s, "ECHO ", 5)) { puts(s + 5); return 0; }
+    u32 n = (u32)strlen(s);
+    if (!out) { puts(s); return; }
+    if (nsay + n + 1 > sizeof sayb) return;
+    memcpy(sayb + nsay, s, n); nsay += n; sayb[nsay++] = '\n';
+}
+/* what tests/suite/zqcmd.exec does in CMS */
+static int zqcmd(char *s, int out)
+{
+    char l[300]; int i, j, n = nstk;
+    if (!strncmp(s, "RC ", 3)) return atoi(s + 3);
+    if (!strncmp(s, "SAY ", 4)) { say(s + 4, out); return 0; }
+    if (!strcmp(s, "SORT")) for (i = 1; i < n; i++)
+        for (j = i; j && strcmp(stk[j - 1], stk[j]) > 0; j--) {
+            char *x = stk[j]; stk[j] = stk[j - 1]; stk[j - 1] = x;
+        }
+    for (i = 0; i < n; i++) {
+        sget(l);
+        if (strcmp(s, "GREP") || l[strspn(l, " ")]) say(l, out);
+    }
+    return 0;
+}
+static int linux1(char *s, int out)
+{
+    nsay = 0;
+    if (!strncmp(s, "ECHO ", 5)) { say(s + 5, out); return 0; }
+    if (!strncmp(s, "EXEC ZQCMD ", 11)) return zqcmd(s + 11, out);
     return strncmp(s, "RC ", 3) ? NOTF : atoi(s + 3);
 }
+static int cmscmd(char *s, int kind) { (void)kind; return linux1(s, 0); }
 static int tofile(char *s, int kind)
 {
-    if (strncmp(s, "ECHO ", 5)) return cmscmd(s, kind);
-    outto(s + 5, (u32)strlen(s + 5)); return 0;
+    int rc = linux1(s, 1);
+    (void)kind; if (nsay) outto(sayb, nsay);
+    return rc;
 }
-static char *stk[100]; static int nstk;
 static void sput(char *s, int lifo)
 {
     int i = lifo ? 0 : nstk;
-    if (nstk == 100) return;
+    if (nstk == NSTK) return;
     memmove(stk + i + 1, stk + i, (size_t)(nstk - i) * sizeof(char *));
     stk[i] = (char *)malloc(strlen(s) + 1); strcpy(stk[i], s); nstk++;
 }

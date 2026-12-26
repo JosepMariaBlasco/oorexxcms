@@ -1,0 +1,26 @@
+The tests of ooRexx that give a command, asked of CMS: 26 December 2026. r14403, test r14404. How: tests/suite/tocms.py.
+
+WHAT WAS WRONG was in the question, not in the answer. The suite looks at .File~separator: "\" is Windows, and anything else, Unix. Ours is
+"/", so it gave us commands of a Unix shell (exit 2, cat, echo) and they failed with -3, which said nothing of our commands.
+Found by the user. Now, and it is a hack, for it is the suite that should ask for the system (PARSE SOURCE says CMS):
+  what a command of CMS can do    asked of ZQCMD EXEC (tests/suite/zqcmd.exec)
+  what CMS answers in its way     expected so: the environment CMS; -3, and not 30 or 127, for what nobody knows
+  what is not here                not run, 187 names in tests/suite/notcms.txt: 167 want another rexx in another process, 19
+                                  a shell of Unix, links or permissions, and 1 an output only for errors
+Three tests of ADDRESS lose the part of the output for errors, and the lines are of up to 79 characters, not of 4,096: a line of
+the stack has 130, and one of the console of VM/370, 80.
+
+LINUX, the whole suite, 373 groups         before     now
+  groups with no failure                      312     352
+  tests run                                23,389  23,188
+  failures and errors                         375     120       none of them for a command; no test fails that did not before
+On Linux ZQCMD is written in C (src/wcmd.c), which says nothing of CMS. So:
+
+VM/370, the 50 groups with something changed: 35 with no failure; 2,888 tests, 106 failures and errors, none for a command.
+  ADDRESS 82 tests, OPTIONS 89, CATCH 150, SIGNAL 38, CONDITION 14, CommandHandler 79, TRACE 57: all good. On Linux, before, ADDRESS had 41
+  bad. WITH INPUT and WITH OUTPUT are among them: stems, arrays, streams, queues, REPLACE and APPEND, the same object for both.
+  Those that fail there and not on Linux: storage (Error 5: PARSE, CHAROUT, Class, Object, Package, SysStemSort), and Macrospace
+  TEST_SAVE_MANY, still not known.
+The other groups were not run again on VM/370: nothing of theirs has changed. Not run on a real later CMS.
+
+"/" as a command gives -4 and not -3: CMS says so itself (a name that cannot be), and to an EXEC too.

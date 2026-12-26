@@ -1,0 +1,20 @@
+/* ZQCMD EXEC: the commands that the test suite of ooRexx asks of a   */
+/* shell, for CMS.  tests/suite/tocms.py writes them in the tests.    */
+/*   RC n    the return code n        SAY text                        */
+/*   CAT     what is in the stack     GREP   its lines, but the empty */
+/*   SORT    its lines, in order                                      */
+parse arg what rest
+upper what
+if what = 'RC' then exit rest
+if what = 'SAY' then do; say rest; exit 0; end
+n = queued()
+do i = 1 to n; parse pull l.i; end
+if what = 'SORT' then do i = 2 to n
+  x = l.i
+  do j = i - 1 to 1 by -1 while l.j > x; k = j + 1; l.k = l.j; end
+  k = j + 1; l.k = x
+end
+do i = 1 to n
+  if what <> 'GREP' | l.i <> '' then say l.i
+end
+exit 0
