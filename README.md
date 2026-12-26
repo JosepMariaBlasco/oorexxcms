@@ -224,7 +224,7 @@ WASM HOLA
 
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
 host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, the queue, threads' stacks
-of 256 KB, and `CMS` in `PARSE SOURCE`); and seven patches: `environments.patch`: those of CMS;
+of 256 KB, `CMS` in `PARSE SOURCE`, and `USERID()`, which asks CP); and seven patches: `environments.patch`: those of CMS;
 `names.patch`: a name with a blank is a fileid, not a path;
 `directories.patch`: capitals, and to look for directories without the size of each file;
 `probe-again.patch`: ooRexx asks if the stack is low only when it is deeper than ever before,

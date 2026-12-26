@@ -251,6 +251,9 @@ static int tget(char *b)
 static int cp(char *s, int fl)
 {
     if (strncmp(s, "QUERY ", 6)) return 1;
+    if (!strcmp(s, "QUERY USERID") && fl & F_OUT) {
+        outto("LINUX AT WASMCMS\n", 17); return 0;
+    }
     if (fl & F_OUT) outto("CP ANSWERS\n", 11); else puts("CP ANSWERS");
     return 0;
 }

@@ -2,6 +2,7 @@
    (common/platform/hosted/SysWasmHost.hpp, interpreter/platform/hosted/
    SystemCommandsHosted.hpp), linked into rexx.wasm. Needs ORX_WASM */
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -29,15 +30,17 @@ IMPORT("terminal_only") void cmsTerminalOnly(void);
    library, reads the arguments and calls main() (--wrap: build.sh). With the memory of the
    moment of cmsSnapshot(), a program begins in resume() */
 IMPORT("snapshot") void cmsSnapshot(void);
+static bool started = false;           /* after the snapshot: CP can be asked */
 int RexxInitialize(void) __asm__("_Z14RexxInitializev");   /* it is C++, in no header */
 int __real___main_void(void);
 int __wrap___main_void(void)
 {
-    RexxInitialize(); cmsSnapshot(); setenv("TMPDIR", "/a", 0);
+    RexxInitialize(); cmsSnapshot(); started = true; setenv("TMPDIR", "/a", 0);
     return __real___main_void();
 }
 __attribute__((export_name("resume"))) void resume(void)
 {
+    started = true;
     cmsTerminalOnly();                 /* the host does not know that it was asked for */
     setenv("TMPDIR", "/a", 0);         /* .File~temporaryPath: there is no /tmp */
     exit(__real___main_void());
@@ -145,6 +148,29 @@ const char *orxWasmStoredFileId(const char *name)
 }
 /* the first word of PARSE SOURCE */
 const char *orxWasmPlatformName() { return "CMS"; }
+
+/* USERID(): the user of the virtual machine, the first word of the answer of CP, "CMSUSER AT VM370CE".
+   ooRexx asks for it before the snapshot too, which is made on Linux: there is no answer then,
+   or the snapshot would keep it for everybody */
+int orxWasmHostInfo(const char *key, char *buffer, int size)
+{
+    static char user[9];
+    if (strcmp(key, "user") != 0 || !started) return 0;
+    if (user[0] == 0)
+    {
+        static const char query[] = "CP QUERY USERID";
+        char line[80];
+        if (cmsCommand(0, query, sizeof(query) - 1, NULL, 0, WASM_CMD_OUTPUT) != 0) return 0;
+        size_t n = cmsOutputLength();
+        if (n >= sizeof(line)) return 0;
+        cmsOutputCopy(line); line[n] = 0;
+        n = strcspn(line, " ");
+        if (n == 0 || n >= sizeof(user)) return 0;
+        memcpy(user, line, n);
+    }
+    const char *home = getenv("HOME");
+    return snprintf(buffer, size, "%s\n%s\n/bin/sh", user, home != NULL ? home : "/") < size;
+}
 
 /* argv: "\1" and the kind of command, and the command (CmsShell) */
 int orxWasmCommandRun(char **argv, char **, const char *, const char *input,

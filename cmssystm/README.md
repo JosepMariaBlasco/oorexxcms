@@ -24,7 +24,7 @@ and REXX370 4.02 give the same 34 answers. `BIFCMS2`: the same 36 as REXX370. bR
 
 ## To do
 
-1. **`USERID()` gives `wasi`.** It is a built-in function, so the package cannot replace it: `SystemInterpreter::getUserid()`, `getpwuid`, in the port.
+1. `USERID()` gave `wasi`. Done in the port (`orxWasmHostInfo`, in `oorexx/wasmcms.cpp`): the first word that `CP QUERY USERID` answers.
 2. **In the kit**, if the user says so: `cmssystm.cls`, `cmstest.rex` and the manual. It has no licence line yet.
 3. In a later CMS, `ADDRESS ... WITH OUTPUT` from a CMS command wants Pipelines. The package asks through the stack; only `receive`, and the message of an error, use it.
 4. `READCARD fn ft fm` leaves the `:READ` card of `PUNCH` as the first record: `receive` takes it off.
