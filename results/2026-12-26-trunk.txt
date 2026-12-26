@@ -2,15 +2,19 @@ From r14380 to r14403, 26 December 2026. Three findings of ours are in trunk now
 
   directory-stack.patch   all of it: #2340 (main r14390) asks for the stack of the host every 8 levels, where ours asked in each
   wasi-files.patch        the empty name: #2341 (r14394). What is left: WASI has no permissions
-  storage.patch           FileNameBuffer and the buffer of a stream: #2342 (r14396). And two more, not needed since then: the storage kept
-                          for new (MemorySupport.cpp), and the look for room before a stream is made (StreamNative.cpp)
+  storage.patch           FileNameBuffer and the buffer of a stream: #2342 (r14396)
+
+Two more defences of storage.patch were taken out in b8496aa, and are back: the storage kept for new (MemorySupport.cpp), and the look for
+room before a stream is made (StreamNative.cpp). With four sizes of memory they seemed not to matter (the table below, "without").
+On VM/370 Stream then ended in Error 5. With 14 sizes, 112 to 128 pages, Linux, r14403, Stream ends:
+    with none of the two   2 of 14        only the storage for new   4        only the look   2        both   9
 
 Is every 8 levels often enough? Yes, here: Error 11.1 with SUPPLIER and with ALLITEMS, on Linux and on VM/370; and with SUPPLIER in three
 threads (stacks of 256 KB), and after 0, 50, 300 and 900 calls. On VM/370 with (HEAT=0) too.
 SysFileExists(""), SysIsFileDirectory(""), SysRmDir(""): 0 0 2, on both.
 
 LITTLE STORAGE. Linux, pages of 64 KB (112 128 144 160), tests/failures/errors, or X: did not end. "Before": r14380 with all of our patch.
-r14400 with the two that are not needed ("with") and without them ("without", which stays):
+r14400 with those two ("with", which stays) and without them ("without"):
             before                              with                                without
   Array     148/0/5  0/4  0/1  0/0              148/0/4  0/4  0/1  0/0              148/0/4  0/4  0/1  0/0
   CALL      59/3/12, the four                   X, and three 59/3/12                59/3/12, the four

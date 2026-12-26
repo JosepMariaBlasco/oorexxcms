@@ -216,3 +216,104 @@
      void        addWeakReference(WeakReference *ref);
      void        checkWeakReferences();
      void        addGlobalReference(RexxInternalObject *obj);
+--- a/interpreter/platform/unix/MemorySupport.cpp
++++ b/interpreter/platform/unix/MemorySupport.cpp
+@@ -44,6 +44,9 @@
+ 
+ 
+ #include <stdlib.h>
++#if defined(ORX_WASM)
++#include <new>
++#endif
+ #include "RexxCore.h"
+ #include "RexxMemory.hpp"
+ #include "ActivityManager.hpp"
+@@ -78,6 +81,45 @@
+ }
+ 
+ 
++#if defined(ORX_WASM)
++// The memory of the host is small, and malloc and new share it with the heap.
++// Some for them, a piece each time that a new fails: many are where an
++// Error 5 cannot be raised (a native method, without the kernel lock).  In
++// pieces, so that a large malloc does not take it all.
++static const size_t pieceSize = 4 * 1024 + 256;
++static const size_t pieces = 4;
++static void *volatile newReserve[pieces];
++
++static void giveReserve()
++{
++    for (size_t i = 0; i < pieces; i++)
++    {
++        void *piece = newReserve[i];
++        if (piece != NULL)
++        {
++            newReserve[i] = NULL;
++            free(piece);
++            return;
++        }
++    }
++    throw std::bad_alloc();
++}
++
++static bool fillReserve()
++{
++    for (size_t i = 0; i < pieces; i++)
++    {
++        if (newReserve[i] == NULL && (newReserve[i] = malloc(pieceSize)) == NULL)
++        {
++            return false;
++        }
++    }
++    std::set_new_handler(giveReserve);
++    return true;
++}
++#endif
++
++
+ /**
+  * Allocate a segment of memory using the system-defined mechanism
+  *
+@@ -87,7 +129,23 @@
+  */
+ void *SystemInterpreter::allocateSegmentMemory(size_t size)
+ {
++#if defined(ORX_WASM)
++    bool filled = fillReserve();
++    // the heap does not take the last that there is
++    void *block = calloc(size, 1);
++    void *volatile rest = block == NULL ? NULL : malloc(32 * 1024);
++    // (but for a small segment, which is to report that there is no memory)
++    if (block != NULL && size > 16 * 1024 && (rest == NULL || !filled))
++    {
++        free(rest);
++        free(block);
++        return NULL;
++    }
++    free(rest);
++    return block;
++#else
+     return calloc(size, 1);
++#endif
+ }
+ 
+ 
+--- a/interpreter/streamLibrary/StreamNative.cpp
++++ b/interpreter/streamLibrary/StreamNative.cpp
+@@ -3871,6 +3878,16 @@
+ 
+ RexxMethod2(RexxObjectPtr, stream_init, OSELF, self, CSTRING, name)
+ {
++    // StreamInfo has two file name buffers, and there is no way to report an
++    // error from their constructors here: see first if there is memory
++    void *volatile probe = malloc(4 * SysFileSystem::MaximumPathLength);
++    if (probe == NULL)
++    {
++        context->RaiseException0(Rexx_Error_System_resources);
++        return NULLOBJECT;
++    }
++    free(probe);
++
+     // create a new stream info member
+     RexxBufferObject buffer = context->NewBuffer(sizeof(StreamInfo));
+     StreamInfo *stream_info = new ((void *)context->BufferData(buffer)) StreamInfo(self, name);
