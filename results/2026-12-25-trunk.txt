@@ -13,7 +13,7 @@ checkStackSpace(), which in WebAssembly asks the host only when there are more a
 The whole suite, Linux, all the memory: 372 groups, 311 with no failure, 23,380 tests, 153 failures and 220 errors; MethodArgs gives
 nothing (rxregexp). Without storage.patch and directory-stack.patch: the same, test by test, but Directory,
 and DateTime, which did not end in the 200 s that it had, with the machine busy.
-VM/370: hola, fich, nombres, hondo, hilos, cps, and Directory (58 tests, no failure). The rest of the suite, not repeated there.
+VM/370: hola, fich, nombres, hondo, hilos, cps, and Directory (58 tests, no failure). The whole suite there: at the end.
 Not tried: a real later CMS.
 
 THREE PATCHES FOR #2324, over r14380 with our other patches: "none"; "2324", oorexx-bugs patches/bug-2324; "after", patches/
@@ -36,3 +36,24 @@ VM/370, 8 MB:
 So storage.patch stays, for now.
 CALL wants a traceback of thousands of levels. With 2324 and only the 20 innermost while Error 5 is being raised (the first part of
 storage.patch, with raisingResources), CALL ends in 3 of 4 (not with 128), and the others the same; Stream not tried.
+
+THE WHOLE SUITE ON VM/370, 26 December 2026: r14380 with our patches, the snapshot, memory by default, (TST FRM CLS).
+                          r14248    r14380
+  groups with no failure     300    299
+  with some                   68     71
+  with no result               1      1   (PRECEDENCE, as before: Error 5 when it makes its tests)
+  tests run               21,909 22,014
+  failures and errors        396    428
+370 of the 372 groups, and those two: not MethodArgs (rxregexp). No trap in any. The groups of r14248, one by one, are not kept: this
+compares the totals, and the suite is not the same (it was that of its day: more tests now).
+On Linux, the same version, 373. What fails on VM/370 and not on Linux:
+   57 by why.py  Error 5: strings and collections too big for 8 MB (52 before)
+    1  CHARIN, TEST_CHARIN_ALOT: its file of 614 KB does not fit in storage. LINEOUT says so (1, ERROR:28), and the test does not look.
+       With (MEM=6) such a file is written and read whole.
+    1  Macrospace, TEST_SAVE_MANY: 7, as before, cause not known
+    5  SysGetMessage: binary catalogs read as text; (CAT) is needed, not repeated with it
+A shell, or rexx in another process: 216, on Linux too.
+Macrospace and CHARIN were run twice: ZT0230 NOREX was not on the disk the first time (two failures, of ours).
+
+Times: this machine changes from one day to the next. The same snapshot gave REXXCPS 58,159 on the 25th, and 41,325 and 33,841 on the 26th;
+r14380 with no directory-stack.patch, on the 26th, 40,886 and 41,496. So the T= of one day do not compare with those of another.
