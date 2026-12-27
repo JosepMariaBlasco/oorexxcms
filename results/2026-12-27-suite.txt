@@ -1,0 +1,22 @@
+The whole test suite of ooRexx on VM/370 again, all of it with the commands asked of CMS: 27 December 2026. ooRexx r14403, test r14404,
+oorexxcms 2391e3b. VM/370 CE V1R1.2, Hercules 3.13, 15360K, (TST FRM CLS), memory by default, the snapshot. 373 groups, 95 minutes.
+
+                              Linux      VM/370     VM/370, 26 December (results/2026-12-26-trunk.txt: commands of Unix)
+  groups with no failure        354         336        300
+  with some                      18          35         71
+  with no result                  1           2          2      MethodArgs (rxregexp), both; PRECEDENCE (too many tests for 8 MB), VM/370
+  tests run                  23,188      21,822     22,023      187 are not run now, notcms.txt
+  failures and errors           118         175        430
+What fails on Linux fails on VM/370 too, all of it. The other 57 on VM/370:
+   49  Error 5: long strings, big collections. COPIES 14, CollectionMethods 9, Array 4, CHAROUT, String copies and others (tests/suite/why.py
+       counts 54: 5 of them, of CHARS and Stream, fail on Linux for another reason)
+    5  SysGetMessage: the catalogs are binary, and were read as text; (CAT) was not tried
+    1  CHARIN TEST_CHARIN_ALOT: a text file of 614 KB, and with the memory by default they are of up to 560 KB
+    1  SysStemSort TEST_HUGE_COUNT: storage, results/2026-12-26-trunk.txt
+    1  Macrospace TEST_SAVE_MANY: SysSaveRexxMacroSpace gives 7. Not known
+
+SLOW ONES: DateTime, 97 tests, no failure, T=1599; CALL, T=489: more than the 400 s of oncms.py for each group, so both were run with more.
+
+COMMANDS. All that gave -3 was looked for in the output (trace shows them). One test fails for it: SysFileTree TEST_TREE_SINGLE_FILE, which
+gives an "ls -ldL" and then looks at LS.0, not set. On Linux it fails before it gets there. The tests of a FIFO (CHARS, LINES, Stream: four) and
+Stream TEST_OPEN_READ_MISSING_WAS_DEVICE ask for mkfifo or ln, see that it is not here, and end: they count as good, and test nothing.

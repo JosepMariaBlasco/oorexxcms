@@ -26,6 +26,7 @@ The other groups were not run again on VM/370: nothing of theirs has changed. No
 "/" as a command gives -4 and not -3: CMS says so itself (a name that cannot be), and to an EXEC too.
 
 CORRECTION, 27 December 2026. "None of them for a command", above, was not so: there were two, whose messages do not say -3.
+(And a third on VM/370, in SysFileTree: 2026-12-27-suite.txt.)
   LINEIN              TEST_OPEN_THEWALTERBUG       echo hello hello> FILE: now ZQCMD WRITE, a file that another program writes
   environmentEntries  TEST_REXX_DEFINED_SYMBOLS    exit and exit 2, to the environment "": now ZQCMD RC. The suite expected .rs 0 and had
                                                    -1, which is right for a command that nobody knows

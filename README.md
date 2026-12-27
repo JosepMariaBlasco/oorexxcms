@@ -253,10 +253,10 @@ speed: `results/2026-12-22-speed.txt`.
 
 Programs to try, in `tests/oorexx/`; what they give, in `results/2026-12-22-oorexx.txt`.
 
-**The test suite of ooRexx** runs on VM/370, group by group (`tests/suite/`): of the 371 groups of the language and its classes that end, 300
-with no failure; 22,023 tests, with 430 failures and errors, most for want of a Unix shell (CMS is the one here), of other things of Unix, or of storage: `results/2026-12-26-trunk.txt`,
-and what they are, `results/2026-12-25-suite.txt`. Since then the tests that give a command
-give one of CMS, and 187 that want what is not here are not run: `results/2026-12-26-commands.txt`.
+**The test suite of ooRexx** runs on VM/370, group by group (`tests/suite/`): of the 371 groups of the language and its classes that end, 336
+with no failure; 21,822 tests, with 175 failures and errors, most for want of storage or of things of Unix (directories, links, permissions, names of any
+length): `results/2026-12-27-suite.txt`, and what they are, `results/2026-12-25-suite.txt`. The tests that give a command give one of CMS, and 187 that want
+what is not here are not run: `results/2026-12-26-commands.txt`.
 
 ## License
 
