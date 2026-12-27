@@ -24,3 +24,10 @@ VM/370, the 50 groups with something changed: 35 with no failure; 2,888 tests, 1
 The other groups were not run again on VM/370: nothing of theirs has changed. Not run on a real later CMS.
 
 "/" as a command gives -4 and not -3: CMS says so itself (a name that cannot be), and to an EXEC too.
+
+CORRECTION, 27 December 2026. "None of them for a command", above, was not so: there were two, whose messages do not say -3.
+  LINEIN              TEST_OPEN_THEWALTERBUG       echo hello hello> FILE: now ZQCMD WRITE, a file that another program writes
+  environmentEntries  TEST_REXX_DEFINED_SYMBOLS    exit and exit 2, to the environment "": now ZQCMD RC. The suite expected .rs 0 and had
+                                                   -1, which is right for a command that nobody knows
+Linux, the whole suite again: 373 groups, 354 with no failure; 23,188 tests, 118 failures and errors (90 and 28). Only those two change.
+VM/370: LINEIN 4 tests, environmentEntries 15, ADDRESS 82 (keyword) and 1 (function): all good. The other groups, not run again.

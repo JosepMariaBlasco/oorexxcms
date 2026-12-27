@@ -275,6 +275,12 @@ static int zqcmd(char *s, int out)
     char l[300]; int i, j, n = nstk;
     if (!strncmp(s, "RC ", 3)) return atoi(s + 3);
     if (!strncmp(s, "SAY ", 4)) { say(s + 4, out); return 0; }
+    if (!strncmp(s, "WRITE ", 6)) {      /* name.type, and the line */
+        FILE *f; char *p = strchr(s += 6, ' ');
+        if (!p) return 24;
+        *p = 0; f = fopen(s, "w"); *p = ' '; if (!f) return 28;
+        fprintf(f, "%s\n", p + 1); return fclose(f) ? 28 : 0;
+    }
     if (!strcmp(s, "SORT")) for (i = 1; i < n; i++)
         for (j = i; j && strcmp(stk[j - 1], stk[j]) > 0; j--) {
             char *x = stk[j]; stk[j] = stk[j - 1]; stk[j - 1] = x;

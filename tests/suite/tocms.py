@@ -11,6 +11,8 @@ Z=rb'EXEC ZQCMD '
 EXIT=(rb'''(?<=['"])exit (?=\d+['"])''',Z+rb'RC ')
 def cut(a,z): return ('cut',a,z)            # the lines from a to the one before z, empty
 R={
+'bif/LINEIN.testGroup':[(rb"'echo hello (hello|hell)>' (file\d)",b"'"+Z+rb"WRITE' \2 'hello \1'")],   # a file that another program writes
+'runtime.objects/environmentEntries.testGroup':[(rb'(?<=address "" ")exit(?=")',Z+rb'RC 0'),(rb'(?<=address "" ")exit (?=\d")',Z+rb'RC ')],
 'bif/ADDRESS.testGroup':[(rb'assertSame\("sh"',b'assertSame("CMS"')],
 'bif/CONDITION.testGroup':[EXIT,(rb'assertSame\(30, rc\)',b'assertSame(-3, rc)')],
 'class/CommandHandler.testGroup':[(rb'"exit 3"',b'"'+Z+b'RC 3"'),(rb'assertSame\(30, failed\)',b'assertSame(-3, failed)')],
