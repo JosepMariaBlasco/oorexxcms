@@ -13,10 +13,21 @@ What fails on Linux fails on VM/370 too, all of it. The other 57 on VM/370:
     5  SysGetMessage: the catalogs are binary, and were read as text; (CAT) was not tried
     1  CHARIN TEST_CHARIN_ALOT: a text file of 614 KB, and with the memory by default they are of up to 560 KB
     1  SysStemSort TEST_HUGE_COUNT: storage, results/2026-12-26-trunk.txt
-    1  Macrospace TEST_SAVE_MANY: SysSaveRexxMacroSpace gives 7. Not known
+    1  Macrospace TEST_SAVE_MANY: storage too, below
 
 SLOW ONES: DateTime, 97 tests, no failure, T=1599; CALL, T=489: more than the 400 s of oncms.py for each group, so both were run with more.
 
 COMMANDS. All that gave -3 was looked for in the output (trace shows them). One test fails for it: SysFileTree TEST_TREE_SINGLE_FILE, which
 gives an "ls -ldL" and then looks at LS.0, not set. On Linux it fails before it gets there. The tests of a FIFO (CHARS, LINES, Stream: four) and
 Stream TEST_OPEN_READ_MISSING_WAS_DEVICE ask for mkfifo or ln, see that it is not here, and end: they count as good, and test nothing.
+
+MACROSPACE, TEST_SAVE_MANY. Not known until today; and what gave 7 was not SysSaveRexxMacroSpace, but SysAddRexxMacro. The test adds itself 100
+times, and each one is a compiled program of 45 KB which stays in the memory of ooRexx: 4.5 MB. When the program cannot be compiled, for
+want of storage too, ooRexx gives 7, RXMACRO_SOURCE_NOT_FOUND (LocalMacroSpaceManager.cpp, MACRO_TRANSLATION_ERROR): the name misleads.
+tests/suite/macros.rex, with the file of the test: how many of 100 are added before the 7
+    Linux, pages of 64 KB     100: 4   112: 20   120: 31   128: 43   136: 55   144: 63   160: 85   200: 100
+    VM/370                    (MEM=6): 3    by default: 42 or 43    (MEM=15): 59
+So it cannot be good in 16 MB. And to save them wants storage twice: a file is in storage until it is closed, outside the memory of ooRexx. On VM/370, by
+default, 6 macros are saved (259 KB) and 7 are not (RC 5, some 300 KB); with (MEM=7), 10 are (437 KB). A binary file that is being written
+and grows has less than one that is read, for the old piece and the new one are there at once (room, src/wfile.c).
+Not tried on a later CMS with memory over the 16 MB.

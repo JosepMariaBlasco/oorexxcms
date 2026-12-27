@@ -113,7 +113,7 @@ VM/ESA (CMS level 15), `results/2026-12-23-native.txt`. The environments are:
 In CMS a big program gets its memory at once, and no more later (`src/wmem.c`). On VM/370, since 24
 December 2026: what is free but 1.5 MB, which is for files and code. That is 8 MB for ooRexx, in a machine of 15.
 `WASM (MEM=n) NAME` gives n MB at most: `(MEM=15)`, all that can be, some 8.7 MB for ooRexx; `(MEM=6)`, less for the
-program, and text files of up to 1.2 MB, not 560 KB. `results/2026-12-24-memory.txt`. In a later CMS, below.
+program, and text files of up to 1.2 MB, not 560 KB. A file that is being written has less, some 260 KB. `results/2026-12-24-memory.txt`. In a later CMS, below.
 
 ## A later CMS (VM/ESA)
 
