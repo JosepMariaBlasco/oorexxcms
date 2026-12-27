@@ -31,3 +31,4 @@ So it cannot be good in 16 MB. And to save them wants storage twice: a file is i
 default, 6 macros are saved (259 KB) and 7 are not (RC 5, some 300 KB); with (MEM=7), 10 are (437 KB). A binary file that is being written
 and grows has less than one that is read, for the old piece and the new one are there at once (room, src/wfile.c).
 Not tried on a later CMS with memory over the 16 MB.
+Since then a file is in pieces, and grows without that: 15 macros are saved, and TEST_CHARIN_ALOT is good. 2026-12-27-files.txt.

@@ -422,8 +422,20 @@ int wpath(u8 *s, u32 n, char *id)
 /* a big buffer is taken from CMS, and goes back to it at once: what a
    command can use is what is free below all of ours, in one piece. With
    CUSH, what we ask for next will not be below the buffer */
+#ifndef BIGB
 #define BIGB 0x20000u
+#endif
 #define CUSH 0x40000u
+/* a file which grows gets PIECE, or a quarter of what it has; if there is
+   not so much, less, down to LEASTP. KEEP is left for all the others, and
+   KEEPR by one that is read: what could be written can be read again */
+#ifndef PIECE
+#define PIECE 0x10000u
+#define LEASTP 0x4000u
+#endif
+#define KEEP 0x38000u
+#define KEEPR 0x18000u
+#define PHEAD 24u                        /* a Piece, to a doubleword */
 #if CMS
 /* DMSFREE and DMSFRET, of N bytes (CMSmemoryAlloc gives up to 1 MB). If
    there is not so much, 0, and no message: X'1C04', without X'0200' */
@@ -472,73 +484,141 @@ u8 *whget(u32 n)
 }
 void whput(u8 *p, u32 n) { gmain(n, (u32)p, 0x31); }
 #endif
+static int wmod;                         /* a module: all in one piece */
+static u32 keep = KEEP;
+static u8 *bget(u32 c, int cush)         /* a big one: 0 if it cannot */
+{
+#if CMS
+    /* freed, the C library keeps it for what is small: on VM/370 once is
+       enough. And there a malloc that cannot does not come back */
+    static int had; char *q = 0; u8 *p; u32 k = keep;
+    if (!wmod) {
+        if (!wnewcm()) { if (!whas(c + k)) return 0; }
+        else {
+            if (k == KEEP) k += CUSH;    /* who reads it asks for one */
+            p = wsget(c + k); if (!p) return 0;
+            wsput(p, c + k);
+        }
+    }
+    if (cush && (wnewcm() || (!had && whas(c + CUSH + keep))))
+        q = (char *)malloc(CUSH);
+    if (q) had = 1;
+    p = wsget(c);
+    if (q) free(q);
+    return p;
+#else
+    (void)cush; return (u8 *)malloc(c);
+#endif
+}
+static void bput(u8 *p, u32 c)
+{
+#if CMS
+    wsput(p, c);
+#else
+    (void)c; free(p);
+#endif
+}
 static void bfree(Node *d)
 {
-#if CMS
-    if (d->big) { wsput(d->b, d->cap); d->b = 0; return; }
-#endif
-    free(d->b); d->b = 0;
+    Piece *q, *n;
+    for (q = d->p.next; q; q = n) { n = q->next; bput((u8 *)q, q->got); }
+    if (d->big) bput(d->p.b, d->p.got); else free(d->p.b);
+    memset(&d->p, 0, sizeof d->p); d->big = 0; d->cap = 0; d->cur = &d->p;
 }
-static u8 *balloc(Node *d, u32 c)
+static Node *newnod(char *id)
 {
-    u8 *p;
-#if CMS
-    if (c >= BIGB) {
-        /* freed, the C library keeps it for what is small. On VM/370 a
-           malloc that cannot does not come back: then, not again */
-        static int had; char *q = 0;
-        if (wnewcm() || whas(CUSH + 0x1000u)) q = (char *)malloc(CUSH);
-        if (!q && !had) return 0;
-        had = 1; p = wsget(c);
-        if (q) free(q);
-        if (!p) return 0;
-        if (d->b) { memcpy(p, d->b, d->len); bfree(d); }
-        d->big = 1; return p;
-    }
-#endif
-    p = d->b ? (u8 *)realloc(d->b, c) : (u8 *)malloc(c);
-    return p;
+    Node *d = (Node *)calloc(1, sizeof(Node)); if (!d) return 0;
+    memcpy(d->id, id, 19); d->cur = &d->p; return d;
 }
+/* room for N bytes. What is there already is only moved if it is small */
 static int room(Node *d, u32 n)
 {
-    u8 *p; u32 c;
+    u8 *p; u32 c; Piece *q, *l;
     if (n <= d->cap) return 1;
-    c = d->cap + (d->cap >> 1); if (c < n) c = n;
-#if CMS
-    /* the old one and the new one are there at once: if not so much */
-    if (c >= BIGB && !wnewcm() && !whas(c)) c = n + 0x8000u;
-#endif
-    c = (c + 4095) & ~4095u;
-    p = balloc(d, c); if (!p) return 0;
-    d->b = p; d->cap = c; return 1;
+    if (!d->p.next && !d->big) {         /* only the first one, or none */
+        c = d->cap + (d->cap >> 1); if (c < n) c = n;
+        c = (c + 4095) & ~4095u; p = 0;
+        if (c < BIGB)
+            p = d->p.b ? (u8 *)realloc(d->p.b, c) : (u8 *)malloc(c);
+        else if (!d->cap && (p = bget(c, 1)) != 0) d->big = 1;
+        if (p) { d->p.b = p; d->p.got = d->p.cap = d->cap = c; return 1; }
+        if (c < BIGB || wmod) return 0;
+    }
+    for (l = d->cur; l->next; l = l->next) ;
+    c = d->cap >> 2; if (c < PIECE) c = PIECE;
+    if (c < n - d->cap + PHEAD) c = n - d->cap + PHEAD;
+    c = (c + 4095) & ~4095u; if (c < n - d->cap) return 0;
+    while (n > d->cap) {
+        p = bget(c, l == &d->p);
+        if (!p) {
+            if (c <= LEASTP) return 0;
+            c = ((c >> 1) + 4095) & ~4095u; continue;
+        }
+        q = (Piece *)p; q->next = 0; q->b = p + PHEAD; q->got = c;
+        q->cap = c - PHEAD; q->at = d->cap; d->cap += q->cap;
+        l->next = q; l = q;
+    }
+    return 1;
+}
+/* where byte I is, which has room; K: how many are there, in one piece */
+static u8 *spot(Node *d, u32 i, u32 *k)
+{
+    Piece *q = d->cur;
+    if (i < q->at) q = &d->p;
+    while (i - q->at >= q->cap) q = q->next;
+    d->cur = q; if (k) *k = q->cap - (i - q->at);
+    return q->b + (i - q->at);
+}
+#define BP(d, i) ((i) - (d)->cur->at < (d)->cur->cap ? \
+    (d)->cur->b + ((i) - (d)->cur->at) : spot(d, i, 0))
+void wfcopy(Node *d, u32 i, u8 *b, u32 n)     /* N bytes from I, to B */
+{
+    u32 k; u8 *p;
+    for (; n; n -= k, i += k, b += k) {
+        p = spot(d, i, &k); if (k > n) k = n;
+        memcpy(b, p, k);
+    }
+}
+static void putn(Node *d, char *b, u32 n)     /* at the end */
+{
+    u32 k; u8 *p;
+    for (; n; n -= k, d->len += k, b += k) {
+        p = spot(d, d->len, &k); if (k > n) k = n;
+        memcpy(p, b, k);
+    }
 }
 /* CNT: only how long it is */
-static int load(Node *d, Finfo *f, int cnt)
+static int load1(Node *d, Finfo *f, int cnt)
 {
     char *b; int n, e, i, c; u32 max = f->lrecl ? f->lrecl : 1;
     if (!CMS) max = RECMAX;
     b = (char *)malloc(max + 8); if (!b) return E_NOMEM;
     e = sropen(d->id, b, max);
     if (e) { free(b); return e; }
-    if (d->bin && !cnt && f->fmt != 'F') room(d, f->recs * f->lrecl);
+    if (wmod && f->fmt != 'F') room(d, f->recs * f->lrecl);
 #if CMS
     if (d->bin && f->fmt == 'F') {       /* a call for each 60 K */
-        u32 left = f->recs, k = 61440u / max; char *q;
-        if (!k) k = 1;
+        u32 left = f->recs, k, h; char *q;
         if (!room(d, left * max)) e = E_NOMEM;
-        for (q = (char *)d->b; left && !e; left -= k, q += k * max) {
+        for (d->len = 0; left && !e; left -= k) {
+            q = (char *)spot(d, d->len, &h);
+            k = (h < 61440u ? h : 61440u) / max;
             if (k > left) k = left;
+            if (!k) { k = 1; q = b; }    /* it is in two pieces */
             rf.buffer = q; rf.numRecords = (short)k;
             if (sread(q, k * max) != (int)(k * max)) e = E_IO;
+            else if (q == b) putn(d, b, max);
+            else d->len += k * max;
         }
-        d->len = e ? 0 : f->recs * max; sclose(); free(b); return e;
+        if (e) d->len = 0;
+        sclose(); free(b); return e;
     }
 #endif
     while ((n = sread(b, max)) >= 0) {
         if (d->bin) {
             if (cnt) { d->len += (u32)n; continue; }
             if (!room(d, d->len + (u32)n)) { e = E_NOMEM; break; }
-            memcpy(d->b + d->len, b, n); d->len += (u32)n; continue;
+            putn(d, b, (u32)n); continue;
         }
         if (f->fmt == 'F') while (n && b[n - 1] == ' ') n--;
         if (n == 1 && b[0] == ' ') n = 0;    /* an empty line */
@@ -548,48 +628,58 @@ static int load(Node *d, Finfo *f, int cnt)
             d->len += (u32)n + 1; continue;
         }
         if (!room(d, d->len + (u32)n * 2 + 1)) { e = E_NOMEM; break; }
-        if (!CMS) { memcpy(d->b + d->len, b, n); d->len += (u32)n; }
+        if (!CMS) putn(d, b, (u32)n);
         else for (i = 0; i < n; i++) {
             c = toasc((u8)b[i]);
-            if (c < 128) d->b[d->len++] = (u8)c;
-            else { d->b[d->len++] = (u8)(0xC0 | c >> 6);
-                   d->b[d->len++] = (u8)(0x80 | (c & 63)); }
+            if (c < 128) *BP(d, d->len) = (u8)c;
+            else { *BP(d, d->len) = (u8)(0xC0 | c >> 6); d->len++;
+                   *BP(d, d->len) = (u8)(0x80 | (c & 63)); }
+            d->len++;
         }
-        d->b[d->len++] = 10;
+        *BP(d, d->len) = 10; d->len++;
     }
     sclose(); free(b); return e;
 }
+static int load(Node *d, Finfo *f, int cnt)
+{ int e; keep = KEEPR; e = load1(d, f, cnt); keep = KEEP; return e; }
 /* the next character of a UTF-8 text, in the system's code */
 static int nextc(Node *d, u32 *at)
 {
-    u32 c = d->b[(*at)++];
+    u32 c = *BP(d, *at);
+    (*at)++;
     if (c < 128 || !CMS) return CMS ? toloc((int)c) : (int)c;
     if ((c == 0xC2 || c == 0xC3) && *at < d->len &&
-        (d->b[*at] & 0xC0) == 0x80)
-        return toloc((int)((c & 3) << 6 | (d->b[(*at)++] & 63)));
-    while (*at < d->len && (d->b[*at] & 0xC0) == 0x80) (*at)++;
+        (*BP(d, *at) & 0xC0) == 0x80) {
+        c = (c & 3) << 6 | (*BP(d, *at) & 63); (*at)++;
+        return toloc((int)c);
+    }
+    while (*at < d->len && (*BP(d, *at) & 0xC0) == 0x80) (*at)++;
     return 0x3F;                         /* SUB: EBCDIC does not have it */
 }
 /* to a file of its own first: if it does not fit, the old one stays */
 static int save(Node *d)
 {
-    char *b, t[20]; u32 i = 0, n, max; int e = 0;
+    char *b, t[20]; u32 i = 0, n = 0, max; int e = 0;
     d->dirty = 0;
     if (d->id[16] == '*') { d->id[16] = 'A'; d->id[17] = '1'; }
     if (!d->len) { serase(d->id); return 0; }
-    max = d->bin ? 800 : 8192;
-    b = (char *)malloc(RECMAX + 1); if (!b) return E_NOMEM;
+    max = 800;                           /* or the longest line */
+    if (!d->bin) for (; i < d->len; i++) {
+        if (*BP(d, i) == 10) n = 0; else if (++n > max) max = n;
+    }
+    i = 0; if (max > RECMAX) max = RECMAX;
+    b = (char *)malloc(max + 1); if (!b) return E_NOMEM;
     memcpy(t, d->id, 19); memcpy(t, "WASMCMS CMSUT1  ", 16);
     if (d->bin) memcpy(t + 8, d->id + 8, 8);
     serase(t);
-    e = swopen(t, b, RECMAX);
+    e = swopen(t, b, max);
     while (!e && i < d->len) {
         n = 0;
         if (d->bin) {
             n = d->len - i < max ? d->len - i : max;
-            memcpy(b, d->b + i, n); i += n;
+            wfcopy(d, i, (u8 *)b, n); i += n;
         } else {
-            while (i < d->len && d->b[i] != 10) {
+            while (i < d->len && *BP(d, i) != 10) {
                 if (n == RECMAX) { e = E_FBIG; break; }
                 b[n++] = (char)nextc(d, &i);
             }
@@ -623,8 +713,8 @@ static int look(char *id, Node **r, int whole)
         *r = kept; return 0;
     }
     if (kept) { drop(kept); kept = 0; }
-    d = (Node *)calloc(1, sizeof(Node)); if (!d) return E_NOMEM;
-    memcpy(d->id, id, 19); d->bin = isbin(id); d->mtime = f.mtime;
+    d = newnod(id); if (!d) return E_NOMEM;
+    d->bin = isbin(id); d->mtime = f.mtime;
     if (d->bin && f.fmt == 'F' && !whole) d->len = f.recs * f.lrecl;
     else {
         cnt = !whole && f.recs * f.lrecl > SMALL;
@@ -653,8 +743,8 @@ int wfopen(char *id, int fl, int *fd)
         if (id[16] == '*') { id[16] = 'A'; id[17] = '1'; }
         if (id[17] == ' ') id[17] = '1';
         if (sro((u8)id[16])) return E_ROFS;
-        d = (Node *)calloc(1, sizeof(Node)); if (!d) return E_NOMEM;
-        memcpy(d->id, id, 19); d->bin = isbin(id); d->all = 1;
+        d = newnod(id); if (!d) return E_NOMEM;
+        d->bin = isbin(id); d->all = 1;
         d->mtime = (u32)time(0); d->dirty = 1;
     } else if (fl & O_WR && sro((u8)d->id[16])) return E_ROFS;
     else if (fl & O_TRU) { d->len = 0; d->dirty = 1; }
@@ -678,20 +768,30 @@ int wfclos(int fd)
 }
 int wfwrit(int fd, Mem *m, u32 a, u32 n)
 {
-    Fil *f = &fils[fd]; Node *d = f->d;
+    Fil *f = &fils[fd]; Node *d = f->d; u32 k; u8 *p;
     if (f->fl & O_APP) f->pos = d->len;
     if (f->pos + n < n || !room(d, f->pos + n)) return E_NOSPC;
-    if (f->pos > d->len) memset(d->b + d->len, 0, f->pos - d->len);
-    mget(m, a, d->b + f->pos, n); f->pos += n;
+    for (; f->pos > d->len; d->len += k) {    /* a hole */
+        p = spot(d, d->len, &k); if (k > f->pos - d->len) k = f->pos - d->len;
+        memset(p, 0, k);
+    }
+    for (; n; n -= k, a += k, f->pos += k) {
+        p = spot(d, f->pos, &k); if (k > n) k = n;
+        mget(m, a, p, k);
+    }
     if (f->pos > d->len) d->len = f->pos;
     d->mtime = (u32)time(0); d->dirty = 1; return 0;
 }
 u32 wfread(int fd, Mem *m, u32 a, u32 n)
 {
-    Fil *f = &fils[fd]; Node *d = f->d;
+    Fil *f = &fils[fd]; Node *d = f->d; u32 k, r; u8 *p;
     if (f->pos >= d->len) return 0;
     if (n > d->len - f->pos) n = d->len - f->pos;
-    mput(m, a, d->b + f->pos, n); f->pos += n; return n;
+    for (r = n; r; r -= k, a += k, f->pos += k) {
+        p = spot(d, f->pos, &k); if (k > r) k = r;
+        mput(m, a, p, k);
+    }
+    return n;
 }
 int wfunln(char *id)
 {
@@ -865,15 +965,16 @@ u8 *wfmod(char *name, u32 *len)
         memcpy(iid, id, 19); isz = f.recs; ioff = findim();
     }
     if (ioff) {
-        d = (Node *)calloc(1, sizeof(Node)); if (!d) return 0;
-        memcpy(d->id, id, 19); d->bin = 1; f.recs = (ioff + 79) / 80;
-        if (load(d, &f, 0)) return 0;
-        p = d->b; *len = ioff;
+        d = newnod(id); if (!d) return 0;
+        d->bin = 1; f.recs = (ioff + 79) / 80;
+        wmod = 1; i = load(d, &f, 0); wmod = 0; if (i) return 0;
+        p = d->p.b; *len = ioff;
     } else {
-        if (look(id, &d, 1)) return 0;
-        p = d->b; *len = d->len; kept = 0;
+        wmod = 1; i = look(id, &d, 1); wmod = 0; if (i) return 0;
+        p = d->p.b; *len = d->len; kept = 0;
     }
-    if (d->big) { mb = p; mcap = d->cap; }
+    if (d->p.next) return 0;             /* it was open, and in pieces */
+    if (d->big) { mb = p; mcap = d->p.got; }
     free(d); return p;
 }
 /* what is after N bytes of it is not needed any more */

@@ -74,7 +74,7 @@ static int state(u32 p){ Fl*f=0;int i;u8*q=P(p+8,18); u8 m=q[16];
   if(q[0]==a2e['*']&&q[8]==a2e['*']){for(i=0;i<nf;i++)if(fl[i]){f=fl[i];break;}} else f=ff(q);
   if(!f) return 28;
   memset(M+FSTA,0,64);memcpy(M+FSTA,f->id,16);p16(FSTA+16,0x1223);p16(FSTA+18,0x1900);p16(FSTA+20,f->wp);p16(FSTA+22,f->rp);
-  M[FSTA+24]=a2e['A'];M[FSTA+25]=a2e['1'];p16(FSTA+26,f->n);M[FSTA+30]=f->fm;M[FSTA+31]=0;p32(FSTA+32,f->lr);p16(FSTA+36,1);p16(FSTA+38,0xF2F6);
+  M[FSTA+24]=a2e['A'];M[FSTA+25]=a2e['1'];p16(FSTA+26,f->n);M[FSTA+30]=f->fm;M[FSTA+31]=0x80;p32(FSTA+32,f->lr);p16(FSTA+36,1);p16(FSTA+38,0xF2F6);
   p32(p+28,FSTA);return 0;}
 static int svc202(void){ u32 p=R[1]&0xFFFFFF; char c[9]; Fl*f; u32 i,k; nm(p,c,8);
   if(am31) die("SVC 202 in 31 bits",p);

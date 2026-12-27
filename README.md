@@ -113,7 +113,7 @@ VM/ESA (CMS level 15), `results/2026-12-23-native.txt`. The environments are:
 In CMS a big program gets its memory at once, and no more later (`src/wmem.c`). On VM/370, since 24
 December 2026: what is free but 1.5 MB, which is for files and code. That is 8 MB for ooRexx, in a machine of 15.
 `WASM (MEM=n) NAME` gives n MB at most: `(MEM=15)`, all that can be, some 8.7 MB for ooRexx; `(MEM=6)`, less for the
-program, and text files of up to 1.2 MB, not 560 KB. A file that is being written has less, some 260 KB. `results/2026-12-24-memory.txt`. In a later CMS, below.
+program, and files of up to 3 MB, not 1: `results/2026-12-24-memory.txt` and `results/2026-12-27-files.txt`. In a later CMS, below.
 
 ## A later CMS (VM/ESA)
 
@@ -162,6 +162,8 @@ If there is none, as before. It works on a real VM/ESA 2.4: `results/2026-12-23-
   next one. An atomic operation is any operation, and an execution can be repeated.
   `examples/threads.wat` has three of them.
 - **Exceptions** are looked for in a list of frames (`raise`, in `src/wexec.c`).
+- **A file is in pieces** (`src/wfile.c`): one that grows gets one more, and nothing is moved. `tests/tfile.c`
+  tries it.
 - **Storage on demand** (`src/wmem.c`): a memory of 64 MB may be declared on a
   machine of 16; only what is touched is asked for.
 - **Memory in the machine's word order:** on a big-endian machine byte A of the

@@ -1,0 +1,31 @@
+Files in pieces, 27 December 2026. The user asked for it, after Macrospace (2026-12-27-suite.txt). src/wfile.c, src/wfile.h, src/wcmd.c.
+
+A file is in storage while it is open. It was in one buffer, and to grow it needed a bigger one and the old one at the same time: half of what was
+free could not be used. Now it is a list of pieces (Piece, wfile.h): the first, up to 128 KB, is as before; then each time one more, of 64 KB
+or a quarter of what there is, or less if there is not so much (down to 16 KB), and nothing is moved. A module (WASM) is still in one.
+Also: the 256 KB which were asked for the C library with each big file (CUSH) are now asked for once on VM/370; to write a file asks for what its longest
+line needs, not for 64 KB; and there is a reserve (KEEP), for on VM/370 a malloc that cannot does not come back. Who reads leaves
+less (KEEPR) than who writes: so what could be written can be read again.
+
+THE BIGGEST FILE. tests/oorexx/grow.rex writes until it cannot, closes, reads and compares; and with it open, a command, a thread, a small file.
+KB, the smallest and the biggest of several steps (8, 1, 3, 17, 45, 100, 200, 333 KB; before, only 8, and on the small S/390, 1, 45, 200):
+                                            before             now
+  VM/370, 15360K, by default                   512       999 - 1,215
+                  (MEM=6)                    1,456     2,997 - 3,285
+                  (MEM=7)               not measured   1,998 - 2,250
+                  (MEM=15)                     128       333 -   472
+  tests/esa, a later CMS: 14 MB      1,200 - 1,896     2,936 - 3,000
+                          32 MB      2,430 - 3,000    10,096 - 10,200      (what is below the 16 MB is what counts: 64 MB, the same)
+VM/370: 64 cases, text and binary, all read again and the same. tests/esa: 24, the same. Before, some could be written and not read.
+Saved macros of 45 KB (tests/suite/macros.rex), VM/370 by default: before 6, now 15; tests/esa, 32 MB: the 100 of TEST_SAVE_MANY.
+
+WHAT IT COSTS. With so big a file open on VM/370 there is no storage left for a new thread: Error 48.1, which a program can trap. Nor to translate
+more functions to instructions of the 370: slower, no more. Before, a file could not be so big.
+
+TESTS. tests/tfile.c, new: pieces of a few KB, storage refused at random, against a plain array: 12 seeds, sanitizers, good.
+Official tests: 27,289, and 799 of 808, on x86-64 (sanitizers), over the 16 MB (WHTEST) and s390x. The suite of ooRexx on Linux, the same (118).
+VM/370, 35 groups of files, commands and storage: CHARIN TEST_CHARIN_ALOT (614 KB) is good now; COPIES and PARSE, at the edge of the storage, fail
+in another test, 1 less in all. The kit, installed from nothing: all rc 0. Not tried on a real later CMS.
+
+tests/esa/esa.c did not say that its disk can be written to (byte 31 of STATE), and no file could be made there: now it does.
+There, with 14 MB and 100 macros, ooRexx ends in a trap when the storage ends: with the module of before too. Not looked at.

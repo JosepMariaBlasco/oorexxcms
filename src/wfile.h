@@ -27,10 +27,16 @@
 #define O_RD 32
 #define O_WR 64
 typedef struct { int fmt; u32 lrecl, recs, mtime; } Finfo;
-typedef struct Node Node;                /* a file, in storage */
+/* a file, in storage, in pieces: one that grows gets one more, and what it
+   had stays where it is. AT: where the piece begins in the file; GOT: all
+   that was asked for. The first one is in the node, and the others have
+   this at their beginning */
+typedef struct Piece Piece;
+struct Piece { Piece *next; u8 *b; u32 at, cap, got; };
+typedef struct Node Node;
 struct Node { char id[19]; u8 bin, dirty, gone, all, big;
-              int refs;
-              u8 *b; u32 len, cap, mtime; Node *next; };
+              int refs; u32 len, cap, mtime;
+              Piece p, *cur; Node *next; };   /* CUR: the last one used */
 typedef struct { int kind, fl; Node *d; u32 pos; char disk;
                char *ls; u32 nls; } Fil;   /* a directory: its names */
 #define LSZ 20                           /* a fileid, and its order */
@@ -44,6 +50,7 @@ u32 wfread(int fd, Mem *m, u32 a, u32 n);
 int wfunln(char *id);
 int wfren(char *a, char *b);
 int wfsync(void);
+void wfcopy(Node *d, u32 i, u8 *b, u32 n);
 int wflist(int fd);
 int wup(int c);                          /* to upper case */
 int wispth(char *id);                    /* a path can say it: HELLO REX */

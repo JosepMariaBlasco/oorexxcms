@@ -172,8 +172,10 @@ static void fromf(char *id)              /* from a file, and erase it */
 {
     int n, fd;
     if (wfopen(id, O_RD, &fd)) return;
-    n = (int)fils[fd].d->len; cout = (u8 *)malloc((u32)n + 1);
-    if (cout) { memcpy(cout, fils[fd].d->b, (u32)n); ncout = (u32)n; }
+    n = (int)fils[fd].d->len;            /* it is there twice */
+    if (n < 0x10000 || wnewcm() || whas((u32)n + 0x10000u))
+        cout = (u8 *)malloc((u32)n + 1);
+    if (cout) { wfcopy(fils[fd].d, 0, cout, (u32)n); ncout = (u32)n; }
     wfclos(fd); wfunln(id);
 }
 /* a later CMS has CMS Pipelines: it catches what a command writes. The
