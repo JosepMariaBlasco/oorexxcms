@@ -53,12 +53,12 @@ if from <= 3 then do                    /* the module */
   g = rc; call out 'LOAD: rc' l; if l <> 0 then exit 1
   call out 'GENMOD: rc' g; if g <> 0 then exit 1
 end
-if from <= 4 then call run 4, 'HOLA uno dos'
-if from <= 5 then call run 5, 'HILOS'
-if from <= 6 then call run 6, 'PRIMOS 100000'
+if from <= 4 then call run 4, 'HELLO one two'
+if from <= 5 then call run 5, 'THREADS'
+if from <= 6 then call run 6, 'PRIMES 100000'
 n = 7
 do p_ = 1 to 7
-  f = word('HOLA FICH NOMBRES DIR ORDENES RELOJ CPS', p_)
+  f = word('HELLO FILES NAMES DIR COMMANDS CLOCK CPS', p_)
   'STATE' f 'REX A'                       /* CPS may not be there   */
   a = ''; if f = 'CPS' then a = ' 10 30'  /* or it does 100 x 100   */
   if rc = 0 & from <= n then call run n, 'REXX' f'.REX'a
@@ -69,9 +69,9 @@ say; say 'All done: the results are in CMS15 RESULTS A'
 'DROPBUF'; exit 0
 
 check: procedure                        /* nothing of yours is erased */
-  f = 'WASM TEXT, WASM MODULE, HOLA WASM, HILOS WASM, PRIMOS WASM,',
-    'REXX WASM, HOLA REX, FICH REX, NOMBRES REX,',
-    'DIR REX, ORDENES REX, RELOJ REX, CPS REX, HOLAEXEC EXEC,',
+  f = 'WASM TEXT, WASM MODULE, HELLO WASM, THREADS WASM, PRIMES WASM,',
+    'REXX WASM, HELLO REX, FILES REX, NAMES REX,',
+    'DIR REX, COMMANDS REX, CLOCK REX, CPS REX, HIEXEC EXEC,',
     'CMSSYSTM CLS, CMSTEST REX, OOREXX EXEC,',
     'CMS15 RESULTS,'
   bad = 0

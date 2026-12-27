@@ -5,9 +5,9 @@ H=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
 sp=importlib.util.spec_from_file_location('s',H+'cms/send.py'); s=importlib.util.module_from_spec(sp); sp.loader.exec_module(s)
 text,run,out=sys.argv[1:4]
 F=[('WASM','TEXT',open(text,'rb').read())]
-for n in ('hola','hilos','primos'): F.append((n,'WASM',open(H+'examples/%s.wasm'%n,'rb').read()))
+for n in ('hello','threads','primes'): F.append((n,'WASM',open(H+'examples/%s.wasm'%n,'rb').read()))
 F.append(('REXX','WASM',open(run+'/rexx.wasm','rb').read()))
-for n in ('hola.rex','fich.rex','nombres.rex','dir.rex','ordenes.rex','reloj.rex','cps.rex','holaexec.exec'):
+for n in ('hello.rex','files.rex','names.rex','dir.rex','commands.rex','clock.rex','cps.rex','hiexec.exec'):
     a,b=n.split('.'); F.append((a,b,s.cards(open(H+'tests/oorexx/'+n,encoding='utf-8').read().rstrip('\n').split('\n'))))
 for a,b in (('cmssystm','cls'),('cmstest','rex')):
     F.append((a,b,s.cards(open(H+'cmssystm/%s.%s'%(a,b)).read().rstrip('\n').split('\n'))))

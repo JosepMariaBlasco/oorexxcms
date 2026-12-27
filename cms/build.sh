@@ -11,11 +11,11 @@ F="w64 wfloat wload wcomp wmem winst wexec wjit wcode watom wsched wfile wcmd wa
 O="w64 wfloat wload wcomp wmem winst wexec wjit wcode watom wsched wfile wcmd wasi wfast"
 python3 cms/cards.py "$T" src/*.c tests/wspec.c; cp cms/o2.parm cms/wfast.asm "$T"
 python3 cms/send.py $(for f in $F; do echo "$T/$f.c"; done) "$T/o2.parm" "$T/wfast.asm"
-python3 cms/send.py -b examples/hilos.wasm examples/hola.wasm examples/primos.wasm examples/trim.wasm
+python3 cms/send.py -b examples/threads.wasm examples/hello.wasm examples/primes.wasm examples/trim.wasm
 A=(); for f in $F; do A+=("readcard $f c a"); done
-A+=("readcard o2 parm a" "readcard wfast assemble a" "asmahl wfast (noterm" "erase wfast listing a"); for e in hilos hola primos trim; do A+=("readcard $e wasm a"); done
+A+=("readcard o2 parm a" "readcard wfast assemble a" "asmahl wfast (noterm" "erase wfast listing a"); for e in threads hello primes trim; do A+=("readcard $e wasm a"); done
 for f in $F; do A+=("gcc $f (csect cms parm o2"); done
 python3 -I "$CMSPY" "${A[@]}" "global txtlib gccres" "load wmain $O (origin 200000" "genmod wasm" \
-  "load wspec $O" "genmod wspec" "wasm hola" "wasm hilos" "wasm primos 100000" > "$T/out"
+  "load wspec $O" "genmod wspec" "wasm hello" "wasm threads" "wasm primes 100000" > "$T/out"
 grep -E 'Ready\(|rror|\*\*\*|UNDEF' "$T/out" || true
-sed -n '/^wasm hola/,$p' "$T/out"; echo "log: $T/out"
+sed -n '/^wasm hello/,$p' "$T/out"; echo "log: $T/out"

@@ -24,21 +24,21 @@ its GCC 3.2.3) and on Linux, x86-64 and an emulated big-endian machine (s390x, q
 (`oorexx/`), with `rexx.img` and its programs as CMS files:
 
 ```
-wasm rexx hola.rex
-Hola 0.333333333
-Ready; T=2.17/2.33 19:35:13
+wasm rexx hello.rex
+Hello 0.333333333
+Ready; T=0.10/0.15 10:49:00
 ```
 
 The command is `WASM [(types)] name [arguments]`, and runs `NAME WASM`: programs of the
 console and files, with a part of WASI preview 1 (`src/wasi.c`, `src/wfile.c`). Text is converted between UTF-8 and EBCDIC (1047).
 
 ```
-wasm hola uno dos
-Hello, CMS. This is WebAssembly. Olé: ¿qué tal, señor?
-  1: uno
-  2: dos
+wasm hello one two
+Hello, CMS. This is WebAssembly. Café, naïve: ¿piñata?
+  1: one
+  2: two
 0.1 + 0.2 = 0.30000000000000004
-Ready; T=0.11/0.12 18:33:34
+Ready; T=0.04/0.05 10:48:59
 ```
 
 A recursion that is too deep is Error 11, which a program can trap: about 1,500 internal
@@ -48,22 +48,22 @@ calls, or 500 methods.
 
 A name can be given in two ways, which cannot be confused: a fileid has a blank, a path never.
 
-- **As in the REXX of CMS**: `LINEIN('Prueba DATA A')`. The name and the type exactly as they
+- **As in the REXX of CMS**: `LINEIN('Sample DATA A')`. The name and the type exactly as they
   are written, small letters and `$ # @` too; the mode, in any case. Without a mode, or with
   `*`, the first disk that has it, and a new file is not made (`LINEOUT` gives 1). `STREAM(…,
-  'C', 'QUERY EXISTS')` gives `Prueba DATA A1`. With a name that cannot be (one word, more than
+  'C', 'QUERY EXISTS')` gives `Sample DATA A1`. With a name that cannot be (one word, more than
   eight letters, a dot in a word), `LINEOUT` gives the null string.
-- **As a path**: a program sees one directory, `/`, with the disks inside: `/b/hola.rex` is
-  `HOLA REX B`; `hola.rex`, the first in the search order, and a new one goes to A. Eight and
+- **As a path**: a program sees one directory, `/`, with the disks inside: `/b/hello.rex` is
+  `HELLO REX B`; `hello.rex`, the first in the search order, and a new one goes to A. Eight and
   eight letters, digits and `+ - _ :`, with a dot between them, and always capitals.
 - **Directories** can be listed (`SysFileTree`, `.File~list`), in order: `/b` has the files of
   that disk. `/` has the disks, and the files of those which are not of the system (S and its
   extensions), each name once, from the first disk that has it. So from `/`, `SysFileTree` with
-  `S` gives a file twice, `/hola.rex` and `/a/hola.rex`: ask for `/a/*.rex`, or without `S`.
+  `S` gives a file twice, `/hello.rex` and `/a/hello.rex`: ask for `/a/*.rex`, or without `S`.
   A file that a path cannot say is listed as a fileid with no mode, `/y/$BARSCR TEXT` or
-  `/a/Prueba DATA`, and can be opened so.
+  `/a/Sample DATA`, and can be opened so.
 - **A path is turned into capitals**, as most commands of CMS do, so for ooRexx they do not
-  matter: `*.REX` finds `hola.rex`. CMS itself does tell them apart: `Prueba EXEC` is only
+  matter: `*.REX` finds `hello.rex`. CMS itself does tell them apart: `Sample EXEC` is only
   the fileid.
 - A file of a disk that is only to be read cannot be opened to write, erased or renamed.
 - **Text**, unless the filetype is one of a list (`btype`, in `src/wfile.c`; more with
@@ -78,12 +78,12 @@ A name can be given in two ways, which cannot be confused: a fileid has a blank,
 
 ## Commands
 
-As in the REXX of CMS, and compared with it: `tests/oorexx/nativo.exec`, run on a real
+As in the REXX of CMS, and compared with it: `tests/oorexx/native.exec`, run on a real
 VM/ESA (CMS level 15), `results/2026-12-23-native.txt`. The environments are:
 
 - `CMS`, the one a program starts in: an EXEC, then a CMS command, then CP. In capitals, but
   an EXEC in REXX can see its arguments as they were written.
-- `COMMAND`, and `""`: a CMS command, exactly as it is written (`STATE Prueba EXEC A`). An EXEC
+- `COMMAND`, and `""`: a CMS command, exactly as it is written (`STATE Sample EXEC A`). An EXEC
   needs `EXEC` before it, and CP, `CP`.
 - `CMSMIXED`: only COPYFILE, DISCARD, ERASE and RENAME, without capitals; RC -7 for others.
 - No others: RC -3, as when nobody has the command. `CP` is a prefix, not an environment, and
@@ -107,7 +107,7 @@ VM/ESA (CMS level 15), `results/2026-12-23-native.txt`. The environments are:
   but not CMS: `results/2026-12-23-storage.txt`. `WASM` cannot run inside `WASM` (nor from an EXEC).
 - For other modules: the imports of `wasmcms` (`src/wcmd.c`): `command`, `output_length`,
   `output_copy`, `stack_put`, `stack_count`, `stack_get`, `terminal_only`; `file_id`, what CMS calls
-  a file (`Prueba DATA A1`); and `stack_low`: 1 if less than a quarter
+  a file (`Sample DATA A1`); and `stack_low`: 1 if less than a quarter
   of the thread's frames or cells is left.
 
 In CMS a big program gets its memory at once, and no more later (`src/wmem.c`). On VM/370, since 24
@@ -160,7 +160,7 @@ If there is none, as before. It works on a real VM/ESA 2.4: `results/2026-12-23-
   thread is in a structure of its own.
 - **Pseudo-threads** (`src/wsched.c`): each thread runs a number of loops, and then the
   next one. An atomic operation is any operation, and an execution can be repeated.
-  `examples/hilos.wat` has three of them.
+  `examples/threads.wat` has three of them.
 - **Exceptions** are looked for in a list of frames (`raise`, in `src/wexec.c`).
 - **Storage on demand** (`src/wmem.c`): a memory of 64 MB may be declared on a
   machine of 16; only what is touched is asked for.
@@ -187,7 +187,7 @@ If there is none, as before. It works on a real VM/ESA 2.4: `results/2026-12-23-
 | `kit/` | for a later CMS: one TEXT, and an EXEC that installs and tries it; `release.sh`, the files to give |
 | `cmssystm/` | `cmssystm.cls`, a package of classes and functions for CMS, and its manual; in the kit |
 | `tools/` | scripts to build, test and measure, as they were used |
-| `results/` | what was measured and tested, by date |
+| `results/` | what was measured and tested, by date; some programs had other names: `results/README.md` |
 | `licenses/`, `NOTICE` | of what is not ours |
 
 ## Tests
@@ -217,7 +217,7 @@ WSPEC I32 SCRIPT A
 
 LOAD WMAIN W64 WFLOAT WLOAD WCOMP WMEM WINST WEXEC WJIT WCODE WATOM WSCHED WFILE WCMD WASI WFAST (ORIGIN 200000
 GENMOD WASM
-WASM HOLA
+WASM HELLO
 ```
 
 ## ooRexx
@@ -234,7 +234,7 @@ and a second recursion may take more in each level; and `small-heap.patch`: the 
 
 ```
 WASM TRIM REXX.IMG 1387260                         (the length of rexx.img: it varies)
-WASM (MEM=6) REXX HOLA.REX                       (room to read rexx.img; a snapshot does not need it)
+WASM (MEM=6) REXX HELLO.REX                       (room to read rexx.img; a snapshot does not need it)
 ```
 
 **Starting.** `oorexx/snapshot.sh WORKDIR OUT.wasm` makes from both one `rexx.wasm` that begins where
@@ -249,7 +249,7 @@ REXXCPS, 10 x 30, on Hercules: about 46,000 clauses per second (5,000 in the fir
 bREXX, native, about 61,000 by CPU time; it says half, because its clock runs at twice the
 speed: `results/2026-12-22-speed.txt`.
 
-`kit/oorexx.exec`, by the user, makes it shorter: `OOREXX HOLA` runs `HOLA REX`; `OOREXX name.type`, any other.
+`kit/oorexx.exec`, by the user, makes it shorter: `OOREXX HELLO` runs `HELLO REX`; `OOREXX name.type`, any other.
 
 Programs to try, in `tests/oorexx/`; what they give, in `results/2026-12-22-oorexx.txt`.
 

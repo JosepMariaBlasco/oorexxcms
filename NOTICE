@@ -21,7 +21,7 @@ REXX WASM (and rexx.wasm, rexx.img)
     wasi-libc: licenses/wasi-libc.txt; what it has of musl, licenses/musl.txt, and of cloudlibc,
     licenses/cloudlibc.txt; dlmalloc, by Doug Lea, public domain (CC0)
     the libraries of LLVM: Apache License 2.0 with LLVM Exceptions, licenses/llvm.txt
-HOLA WASM, PRIMOS WASM, TRIM WASM
+HELLO WASM, PRIMES WASM, TRIM WASM
   Ours, with parts of wasi-libc: the same licences.
 WASM TEXT, WASM MODULE
   Ours, with parts of GCCLIB, the C library of VM/370 Community Edition: by Robert O'Hara, from code by Paul Edwards

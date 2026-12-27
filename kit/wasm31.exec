@@ -3,7 +3,7 @@
 /* WASMOLD MODULE. What it finds goes to WASM31 RESULTS A             */
 trace o; address command
 do f = 1 to 4
-  n = word('WASM.TEXT REXX.WASM HOLA.REX CABE.REX', f)
+  n = word('WASM.TEXT REXX.WASM HELLO.REX FITS.REX', f)
   'STATE' translate(n, ' ', '.') 'A'
   if rc <> 0 then do; say translate(n, ' ', '.') 'A is not here'; exit 28; end
 end
@@ -16,9 +16,9 @@ g = rc; call out 'LOAD: rc' l; if l <> 0 then exit 1
 call out 'GENMOD: rc' g; if g <> 0 then exit 1
 'EXECIO * CP (STRING QUERY VIRTUAL STORAGE'
 do while queued() > 0; parse pull s; call out s; end
-call run 'HOLA'
-call run 'REXX HOLA.REX'
-call run 'REXX CABE.REX'
+call run 'HELLO'
+call run 'REXX HELLO.REX'
+call run 'REXX FITS.REX'
 say; say 'All done: the results are in WASM31 RESULTS A'; exit 0
 
 run: parse arg what

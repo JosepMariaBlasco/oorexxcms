@@ -1,6 +1,6 @@
-"""Entra en CMS como CMSUSER, da las órdenes que se le pasan y sale (LOGOFF).
-Si una sesión anterior quedó a medias, la recupera con IPL CMS (el disco A se conserva).
-Uso: python3 -I cms.py [-t segundos por orden] "orden 1" "orden 2" ..."""
+"""Logs on to CMS as CMSUSER, gives the commands that it gets and logs off.
+If a session before was left half done, it is recovered with IPL CMS (the A disk is kept).
+Usage: python3 -I cms.py [-t seconds for each command] "command 1" "command 2" ..."""
 import subprocess,sys,time
 class T:
     def __init__(s,model='3279-4'):
@@ -22,7 +22,7 @@ class T:
 def show(c):
     print('\n'.join(l for l in c if l.strip() and not l.startswith(' '*55)),flush=True)
 def step(t,o,maxs):
-    """Una orden, hasta su Ready. Devuelve False si se acaba el tiempo o el programa cae."""
+    """One command, up to its Ready. False if the time is over or the program fails."""
     t.x('Clear()'); time.sleep(.3); t.send(o); t0=time.time()
     while time.time()-t0<maxs:
         time.sleep(.3); c=t.scr(); st=' '.join(c[-2:])
@@ -30,8 +30,8 @@ def step(t,o,maxs):
         if any(l.startswith('Ready') for l in c) or any('Unknown CP/CMS' in l or 'Invalid CMS command' in l for l in c): show(c); return True
         if 'VM READ' in st or 'CP READ' in st:
             time.sleep(1); c=t.scr()
-            if 'READ' in ' '.join(c[-2:]) and not any(l.startswith('Ready') for l in c): show(c); print('*** se queda en',st.strip()); return False
-    show(t.scr()); print('*** tiempo agotado'); return False
+            if 'READ' in ' '.join(c[-2:]) and not any(l.startswith('Ready') for l in c): show(c); print('*** it stays in',st.strip()); return False
+    show(t.scr()); print('*** out of time'); return False
 def logon(t):
     t.x('Clear()'); time.sleep(.6); t.send('logon cmsuser cmsuser'); time.sleep(2)
     if any('RECONNECTED' in l for l in t.scr()): recover(t)

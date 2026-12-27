@@ -498,7 +498,7 @@ static int stlow(Thr *t, Fn *f, cell *a)
     return R_OK;
 }
 /* a path or a fileid, its length, an address of 20 bytes: the file, as CMS
-   has it, Prueba DATA A1, and its length; 0 if it is not there */
+   has it, Sample DATA A1, and its length; 0 if it is not there */
 static int fileid(Thr *t, Fn *f, cell *a)
 {
     Mem *m = t->fr[t->nf - 1].f->in->mm[0]; u8 b[256]; char id[20];

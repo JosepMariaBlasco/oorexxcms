@@ -46,7 +46,7 @@ int wfren(char *a, char *b);
 int wfsync(void);
 int wflist(int fd);
 int wup(int c);                          /* to upper case */
-int wispth(char *id);                    /* a path can say it: HOLA REX */
+int wispth(char *id);                    /* a path can say it: HELLO REX */
 u8 *wsget(u32 n);                        /* storage of CMS */
 void wsput(u8 *p, u32 n);
 void wcmend(void);

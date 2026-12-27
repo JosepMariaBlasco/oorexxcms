@@ -1,4 +1,4 @@
-# ordenes con respuestas, sin IPL
+# commands with answers, without IPL
 import sys,time,importlib.util
 sp=importlib.util.spec_from_file_location('cms','/home/claude/project/tools/vm370/cms.py')
 cms=importlib.util.module_from_spec(sp); sp.loader.exec_module(cms)

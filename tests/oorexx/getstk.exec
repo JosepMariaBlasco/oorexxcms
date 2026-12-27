@@ -1,0 +1,4 @@
+&READ VARS &A &B
+&TYPE GOT &B &A
+&READ VARS &C
+&TYPE GOT &C

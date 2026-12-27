@@ -49,7 +49,7 @@ How to install it
 
 How to use it
 -------------
-  OOREXX HOLA                         a program, HOLA REX
+  OOREXX HELLO                        a program, HELLO REX
   OOREXX myprog one two               and its arguments
   OOREXX myprog.rexx                  with another filetype, MYPROG REXX
   WASM REXX myprog.rex one two        the same, without the EXEC

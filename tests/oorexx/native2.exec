@@ -1,0 +1,78 @@
+/* NATIVE2 EXEC: more on names of files in the REXX of CMS.           */
+/* It makes files ZQ... on A, erases them, and writes NATIVE2 RESULTS A*/
+trace o; address command
+n = 0; out. = ''
+if left() <> 0 then do
+  say 'There are files ZQ* or Zq* on A already: nothing done'
+  exit 4
+end
+'ERASE NATIVE2 RESULTS A'
+parse version v; call o 'version:' v
+
+call o '--- 1. a new file, written and closed: when does CMS see it?'
+f = 'Zqnew DATA A'
+call o 'LINEOUT' lo(f, 'one')
+call ck f, 'after LINEOUT'
+call o 'STREAM CLOSE <'cl(f)'>'
+call ck f, 'after STREAM CLOSE'
+call o 'LINEOUT with no line' lo0(f)
+call ck f, 'after LINEOUT with no line'
+'FINIS' f; call o 'FINIS rc' rc
+call ck f, 'after FINIS'
+'ERASE' f; call o 'ERASE rc' rc
+call ck f, 'after ERASE'
+
+call o '--- 2. names: LINEOUT, QUERY EXISTS, and what LISTFILE shows'
+call nm 'Zqmode DATA A5'
+call nm 'Zqspace   DATA   A'
+call nm 'Zqlongname DATA A'
+call nm 'Zqtype LONGERTYPE A'
+call nm 'Zqone'
+call nm 'Zqfour DATA A X'
+call nm 'Zq.dot DATA A'
+call nm 'Zq$#@ DATA A'
+call nm 'Zqro DATA S'
+
+call o '--- 3. LINEOUT to a file that exists, with no filemode'
+f = 'Zqold DATA A'
+i = lo(f, 'one'); i = cl(f); 'FINIS' f
+call o 'LINEOUT' lo('Zqold DATA', 'two'); i = cl('Zqold DATA')
+'FINIS' f
+call o 'lines <'li(f)'> <'li(f)'>'; i = cl(f); 'FINIS' f
+'ERASE' f
+
+i = clean(); call o 'files left:' left()
+do i = 1 to n
+  'EXECIO 1 DISKW NATIVE2 RESULTS A (STRING' out.i
+end
+'FINIS NATIVE2 RESULTS A'
+say; say 'Done:' n 'lines in NATIVE2 RESULTS A'
+if left() <> 0 then say '*** Files Zq* are still on A: LISTFILE Zq* * A'
+exit 0
+
+o: n = n + 1; out.n = arg(1); say arg(1); return
+ck: 'STATE' arg(1); call o '   STATE' arg(1) arg(2)': rc' rc; return
+lo: signal on syntax name bad; return lineout(arg(1), arg(2))
+lo0: signal on syntax name bad; return lineout(arg(1))
+li: signal on syntax name bad; return linein(arg(1))
+cl: signal on syntax name bad; return stream(arg(1), 'C', 'CLOSE')
+qe: signal on syntax name bad
+  return stream(arg(1), 'C', 'QUERY EXISTS')
+bad: return 'SYNTAX' rc
+nm: parse arg f
+  y = lo(f, 'x'); i = cl(f); i = lo0(f); 'FINIS * * *'
+  call o '"'f'" LINEOUT' y 'exists <'qe(f)'>' names()
+  i = clean(); return
+/* the files that there are now, through the stack */
+names: do queued(); parse pull .; end
+  'LISTFILE Zq* * A (STACK'
+  z = ''; do queued(); parse pull y; z = z '('space(y)')'; end
+  return z
+left: do queued(); parse pull .; end
+  'LISTFILE ZQ* * A (STACK'; 'LISTFILE Zq* * A (STACK'
+  k = queued(); do queued(); parse pull .; end
+  return k
+clean: do queued(); parse pull .; end
+  'LISTFILE Zq* * A (STACK'
+  do queued(); parse pull a b c .; 'ERASE' a b c; end
+  return 0

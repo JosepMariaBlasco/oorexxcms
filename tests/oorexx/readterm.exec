@@ -1,0 +1,25 @@
+/* READTERM EXEC: reading the terminal with lines in the stack. The   */
+/* same for both: READTERM, and WASM REXX READTERM.EXEC. Type what it */
+/* asks for. What each one does is added to READTERM RESULTS A        */
+parse version v; call o '=== version:' v
+queue 'Stack one'; queue 'Stack two'
+call ask 'Hello World';     l = linein(); call o '1 linein  <'l'>' queued()
+call ask 'only Enter';      l = linein(); call o '2 linein  <'l'>' queued()
+call ask 'Hello World';     parse linein l
+call o '3 parse linein <'l'>' queued()
+call o '4 lines' lines() 'chars' chars()
+parse pull l; call o '5 pull    <'l'>' queued()
+address command 'MAKEBUF'; queue 'New one'
+call ask 'Last';            l = linein(); call o '6 linein  <'l'>' queued()
+parse pull l; call o '7 pull    <'l'>' queued()
+parse pull l; call o '8 pull    <'l'>' queued()
+address command 'DROPBUF'
+call ask 'Hello World';     parse pull l; call o '9 pull    <'l'>' queued()
+call ask 'Hello World';     pull l; call o '10 pull   <'l'>' queued()
+call ask '1234567890 abcdefghij ABCDEFGHIJ'
+l = linein(); call o '11 linein <'l'>' length(l)
+call ask 'Café, ¿a piñata?'; l = linein(); call o '12 linein <'l'>' length(l)
+call stream 'READTERM RESULTS A', 'C', 'CLOSE'
+exit
+ask: say '>>> type:' arg(1); return
+o: say arg(1); call lineout 'READTERM RESULTS A', arg(1); return

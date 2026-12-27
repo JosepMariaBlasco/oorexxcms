@@ -1,4 +1,4 @@
-# mk.sh SRC MOD "files" orders...  : over WASM TEXT (the kit's)
+# mk.sh SRC MOD "files" commands...  : over WASM TEXT (the kit's)
 cd /home/claude; C=project/tools/vm370/cms.py; S=$1; M=$2; F=$3; shift 3
 T=$(mktemp -d); python3 project/cms/cards.py $T $S/*.c >/dev/null || exit 1
 python3 -I $C "purge reader all" >/dev/null; python3 -I project/cms/send.py project/cms/o2.parm; A=("readcard o2 parm a"); 

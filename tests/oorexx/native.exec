@@ -1,0 +1,189 @@
+/* NATIVE EXEC: what the REXX of CMS does with commands and names.    */
+/* It makes files ZQ... on A, erases them, and writes NATIVE RESULTS A*/
+trace o; address command
+n = 0; out. = ''; cond = '-'
+parse version v; parse source s
+call o 'version:' v
+call o 'source: ' s
+'LISTFILE ZQ* * A (STACK'; a = rc; 'LISTFILE Zq* * A (STACK'; b = rc
+do queued(); pull .; end
+if a + b <> 56 then do
+  say 'There are files ZQ* or Zq* on A already:' a b '- nothing done'
+  exit 4
+end
+'ERASE NATIVE RESULTS A'
+call level
+call sect '1. environment: name, and after ADDRESS null string'
+call o 'at the start:' addr0()
+address value ''; call o 'null string: <'address()'>'; address command
+
+call sect '2. a file Zqsampl DATA A, in mixed case'
+call o 'made by EXECIO: rc' mk('Zqsampl DATA A', 'mixed')
+call each 'STATE Zqsampl DATA A'
+call each 'STATE ZQSAMPL DATA A'
+call each 'state Zqsampl DATA A'
+call each 'State ZQSAMPL data a'
+
+call sect '3. commands: not known, abbreviated, CP'
+call each 'ZQNONE Hello'
+call each 'Q CMSLEVEL (STACK'
+call each 'CP ZQNONE'
+call each 'CP QUERY ZQNONE'
+call each 'cp query userid'
+call each 'QUERY ZQNONE'
+
+call sect '4. what an EXEC gets'
+call mkx 'ZQARGS EXEC A', "/* */ parse arg a; parse source . . f",,
+  "'<'a'>' f; exit"
+call mkx 'Zqmixed EXEC A', "/* */ parse arg a; parse source . . f",,
+  "'<'a'>' f; exit"
+i = mk('ZQOLD EXEC A', '&STACK &1 &2')
+call each 'zqargs Hello World (Abc LongArgument'
+call each 'ZQARGS Hello World (Abc LongArgument'
+call each 'exec zqargs Hello World'
+call each 'EXEC ZQARGS Hello World'
+call each 'EXEC Zqmixed Hello World'
+call each 'Zqmixed Hello World'
+call each 'EXEC ZQOLD Hello LongArgument'
+call each 'zqold Hello LongArgument'
+
+call sect '5. what CP gets (the TAG of the punch)'
+t = tag()
+if t <> '' then call o 'the punch has a tag: not done'
+else do
+  call tagt 'CP TAG DEV 00D Hello World'
+  call tagt 'TAG DEV 00D Hello World'
+  call tagt 'cp tag dev 00d Hello World'
+  call tagt 'tag dev 00d Hello World'
+  z = dg('TAG DEV 00D Hello World')
+  call o left('DIAG 8 TAG ... Hello World', 38) '<'tag()'>' z
+  z = dg('tag dev 00d Hello World')
+  call o left('DIAG 8 tag ... Hello World', 38) '<'tag()'>' z
+  'CP TAG DEV 00D'
+end
+
+call sect '6. the names of files in STREAM, LINEIN, LINEOUT'
+call st 'Zqsampl DATA A'
+call st 'ZQSAMPL DATA A'
+call st 'zqsampl data a'
+call st 'Zqsampl DATA'
+call st 'Zqsampl DATA *'
+call lo 'zqfresh data a'
+call lo 'Zqother DATA'
+
+call sect '7. erasing and copying in mixed case'
+call each 'COPYFILE Zqsampl DATA A Zqcopy DATA A'
+call ck 'Zqcopy DATA A'; call ck 'ZQCOPY DATA A'
+'ERASE Zqcopy DATA A'; 'ERASE ZQCOPY DATA A'
+address cmsmixed 'COPYFILE Zqsampl DATA A Zqcopy DATA A'
+call o 'CMSMIXED COPYFILE rc' rc
+call ck 'Zqcopy DATA A'; call ck 'ZQCOPY DATA A'
+address cms 'ERASE Zqsampl DATA A'; call o 'CMS ERASE rc' rc
+call ck 'Zqsampl DATA A'
+'ERASE Zqsampl DATA A'; call o 'COMMAND ERASE rc' rc
+call ck 'Zqsampl DATA A'
+
+call sect '8. the stack and the default input'
+do queued(); parse pull .; end
+call o 'empty stack:  LINES()' fn('LINES') ' CHARS()' fn('CHARS')
+queue 'STACK1'; queue 'STACK2'
+call o 'two in stack: LINES()' fn('LINES') ' CHARS()' fn('CHARS')
+say '*** If it waits for you, type  terminal  and ENTER (3 times)'
+call o 'LINEIN()       <'fn('LINEIN')'> left in the stack:' queued()
+do queued(); parse pull .; end; queue 'STACK1'; queue 'STACK2'
+parse linein w
+call o 'PARSE LINEIN   <'w'> left in the stack:' queued()
+do queued(); parse pull .; end; queue 'STACK1'; queue 'STACK2'
+parse external w
+call o 'PARSE EXTERNAL <'w'> left in the stack:' queued()
+do queued(); parse pull .; end
+
+/* clean */
+f = 'ZQARGS EXEC,Zqmixed EXEC,ZQMIXED EXEC,ZQOLD EXEC,Zqsampl DATA'
+f = f',ZQSAMPL DATA,Zqcopy DATA,ZQCOPY DATA,zqfresh data'
+f = f',ZQFRESH DATA,Zqother DATA,ZQOTHER DATA'
+do while f <> ''
+  parse var f x ',' f; 'ERASE' x 'A'
+end
+do i = 1 to n
+  'EXECIO 1 DISKW NATIVE RESULTS A (STRING' out.i
+end
+'FINIS NATIVE RESULTS A'
+say; say 'Done:' n 'lines in NATIVE RESULTS A'
+exit 0
+
+o: n = n + 1; out.n = arg(1); say arg(1); return
+sect: call o ' '; call o '---' arg(1); return
+addr0: address cms; return 'ADDRESS() is' address()
+mk: 'EXECIO 1 DISKW' arg(1) '(FINIS STRING' arg(2); return rc
+mkx: parse arg fid, a, b
+  i = mk(fid, a';' 'queue' b)
+  return
+ck: 'STATE' arg(1); call o '   STATE' arg(1) 'in COMMAND: rc' rc; return
+level: 'QUERY CMSLEVEL (STACK'
+  do queued(); parse pull x; call o x; end
+  return
+
+/* the same command in each environment: RC, condition, stack */
+each: parse arg c
+  call o '"'c'"'
+  e = 'CMS,COMMAND,,CMSMIXED,CP,SYSTEM,ZQNOENV'
+  do 7
+    parse var e x ',' e; call one x, c
+  end
+  return
+one: parse arg env, c
+  do queued(); parse pull .; end
+  cond = '-'; r = '?'
+  call run env, c
+  z = ''; do queued(); parse pull y; z = z '('strip(y)')'; end
+  call o '  ' left('<'env'>', 11) 'rc' left(r, 6) left(cond, 8) z
+  return
+run: parse arg env, c
+  signal on failure; signal on error; signal on syntax
+  rc = 'none'
+  address value env
+  ''c
+  r = rc; address command; return
+failure: r = rc; cond = 'FAILURE'; address command; return
+error: r = rc; cond = 'ERROR'; address command; return
+syntax: r = rc; cond = 'SYNTAX'; address command; return
+
+/* the answer of CP, through the stack */
+tag: do queued(); parse pull .; end
+  'EXECIO * CP (STRING TAG QUERY DEV 00D'
+  t0 = ''; do queued(); parse pull y; t0 = t0 strip(y); end
+  if pos('NOT SET', translate(t0)) > 0 then return ''
+  if pos('NO TAG', translate(t0)) > 0 then return ''
+  return strip(t0)
+dg: signal on syntax name dgsyn
+  z = diag(8, arg(1)); return ''
+dgsyn: return 'no DIAG()'
+tagt: parse arg c
+  e = 'CMS,COMMAND'
+  do 2
+    parse var e x ',' e; 'CP TAG DEV 00D'
+    cond = '-'; r = '?'; call run x, c
+    call o left(c, 28) left(x, 9) 'rc' left(r, 5) '<'tag()'>'
+  end
+  return
+st: parse arg nm
+  signal on syntax name stsyn
+  q = stream(nm, 'C', 'QUERY EXISTS')
+  y = linein(nm); call stream nm, 'C', 'CLOSE'
+  call o left('"'nm'"', 18) 'exists <'q'> LINEIN <'y'>'
+  return
+stsyn: call o left('"'nm'"', 18) 'SYNTAX' rc; return
+lo: parse arg nm
+  signal on syntax name stsyn
+  y = lineout(nm, 'x'); call stream nm, 'C', 'CLOSE'
+  parse var nm f1 f2 f3; u = translate(f1)
+  call o 'LINEOUT "'nm'"' y
+  call ck f1 f2 'A'; call ck u translate(f2) 'A'
+  return
+fn: arg f
+  signal on syntax name fnsyn
+  if f = 'LINES' then return lines()
+  if f = 'CHARS' then return chars()
+  return linein()
+fnsyn: return 'SYNTAX' rc

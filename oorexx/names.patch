@@ -16,7 +16,7 @@
      {
          return hostFileNames()->canonicalize(name);
      }
-+    // CMS: "Prueba DATA A" is a fileid, not a path
++    // CMS: "Sample DATA A" is a fileid, not a path
 +    char fileId[24];
 +    if (orxWasmFileId != NULL && orxWasmFileId(name, fileId))
 +    {
@@ -91,7 +91,7 @@
    use strict arg
    path = self~qualifiedPath
    separator = self~separator
-+  -- WASM/CMS: a fileid (Prueba DATA A) is in no directory but the root
++  -- WASM/CMS: a fileid (Sample DATA A) is in no directory but the root
 +  if \path~contains(separator) then return separator
  
    -- all roots have a trailing separator, except \\server\share

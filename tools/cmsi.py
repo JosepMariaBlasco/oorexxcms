@@ -1,5 +1,5 @@
-"""Como cms.py, con respuestas: cmsi.py "orden|respuesta 1|respuesta 2" ...
-Contesta a cada VM READ con la siguiente. Uso: python3 -I cmsi.py ..."""
+"""As cms.py, with answers: cmsi.py "command|answer 1|answer 2" ...
+Answers each VM READ with the next one. Usage: python3 -I cmsi.py ..."""
 import sys,time,importlib.util
 sp=importlib.util.spec_from_file_location('cms','/home/claude/project/tools/vm370/cms.py')
 cms=importlib.util.module_from_spec(sp); sp.loader.exec_module(cms)
@@ -12,9 +12,9 @@ def step(t,o,maxs=150):
         if 'READ' in st:
             time.sleep(.6); c=t.scr()
             if 'READ' not in ' '.join(c[-2:]) or any(l.startswith('Ready') for l in c): continue
-            if not ans: cms.show(c); print('*** espera respuesta'); return False
+            if not ans: cms.show(c); print('*** waits for an answer'); return False
             t.send(ans.pop(0)); time.sleep(.5)
-    cms.show(t.scr()); print('*** tiempo agotado'); return False
+    cms.show(t.scr()); print('*** out of time'); return False
 t=cms.T(); cms.logon(t)
 for o in sys.argv[1:]:
     if not step(t,o): cms.recover(t)

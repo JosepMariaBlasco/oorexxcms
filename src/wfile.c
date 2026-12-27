@@ -1,8 +1,8 @@
 /* WASM/CMS: files. A program sees one directory, "/", with the disks
-   inside: /a/hola.rex is HOLA REX A, and /hola.rex is HOLA REX on the
+   inside: /a/hello.rex is HELLO REX A, and /hello.rex is HELLO REX on the
    first disk that has it (a new one goes to A). A file is read whole
    when it is opened and written when it is closed.
-   A name with a blank is a fileid, as in the REXX of CMS: "Prueba DATA A"
+   A name with a blank is a fileid, as in the REXX of CMS: "Sample DATA A"
    is that file, in small letters. A path is always in capitals */
 #include <stdio.h>
 #include <stdlib.h>
@@ -267,7 +267,7 @@ static void sclose(void)
 { memcpy(rf.command, "FINIS   ", 8); wsvc202((char *)&rf, 0, 0); }
 #else                                    /* for the tests: disk A only */
 static FILE *rf; static int rbin;
-/* PRUEBA DATA is prueba.data, and Prueba DATA, p=r=u=e=b=a.data */
+/* SAMPLE DATA is sample.data, and Sample DATA, s=a=m=p=l=e.data */
 static char *hname(char *id)
 {
     static char b[2][40]; static int k; char *p = b[k ^= 1], *q = p; int i;
@@ -414,7 +414,7 @@ int wpath(u8 *s, u32 n, char *id)
         if (!dots || id[8] == ' ') return -E_INVAL;
         got = 1;
     }
-    if (got && s[n - 1] == 0x2F) return -E_NOTDIR;    /* hola.rex/ */
+    if (got && s[n - 1] == 0x2F) return -E_NOTDIR;    /* hello.rex/ */
     return got ? P_FILE : P_DIR;
 }
 

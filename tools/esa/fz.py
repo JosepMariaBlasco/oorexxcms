@@ -17,5 +17,5 @@ def one(i):
     except Exception as e: print(i,repr(e)[:300]); return False,0,0
 a,b=map(int,sys.argv[1:3])
 with T(2) as p: q=list(p.map(one,range(a,b)))
-print('iguales',sum(x[0] for x in q),'de',len(q),'accesos altos',sum(x[1] for x in q),'resultados',sum(x[2] for x in q))
-print('instrucciones: interpretado, todo traducido, desde la 3a',tot)
+print('equal',sum(x[0] for x in q),'of',len(q),'accesses over 16 MB',sum(x[1] for x in q),'results',sum(x[2] for x in q))
+print('instructions: interpreted, all translated, from the 3rd call',tot)

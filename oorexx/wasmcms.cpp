@@ -94,7 +94,7 @@ size_t orxWasmThreadStackSize(size_t requested)
 { return requested > 262144 ? 262144 : requested; }
 /* calls are in frames of WASM's, not in the memory: Error 11 before there are none left */
 int orxWasmNativeStackLow(void) { return cmsStackLow(); }
-/* "Prueba DATA A": a name with a blank is a fileid, as in the REXX of CMS (names.patch). 1 if
+/* "Sample DATA A": a name with a blank is a fileid, as in the REXX of CMS (names.patch). 1 if
    NAME is one; in BUFFER (20 bytes, or NULL), always the same for the same file: one blank,
    the mode in capitals, without the 1 of A1 or an asterisk */
 int orxWasmFileId(const char *name, char *buffer)
@@ -139,7 +139,7 @@ int orxWasmBadName(const char *name)
     t = strspn(name + n + 1, ok);
     return t == 0 || t > 8 || name[n + 1 + t] != 0;
 }
-/* what STREAM ... QUERY EXISTS says of a fileid: Prueba DATA A1, or nothing */
+/* what STREAM ... QUERY EXISTS says of a fileid: Sample DATA A1, or nothing */
 const char *orxWasmStoredFileId(const char *name)
 {
     static char id[24];

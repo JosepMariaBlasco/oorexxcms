@@ -23,4 +23,4 @@ if(X>=0&&X<1.8e19){ftoi(A,64,0,&r);C("ftou",u(r),(Q)X);}
 if(y>>12){Q z=rn()>>(rn()%64);if(z){W R;C("udiv",u(divu64(A,q(z),&R)),x/z);C("urem",u(R),x%z);}}
 {float p=fl(x),g=fl(y);C4("fadd",fdem(fadd(fpro(x),fpro(y))),fb(p+g));C4("fmul",fdem(fmul(fpro(x),fpro(y))),fb(p*g));C4("fdiv",fdem(fdiv(fpro(x),fpro(y))),fb(p/g));}
 {int c=X<Y?-1:X>Y?1:X==Y?0:2;if(fcmpd(A,B)!=c){if(bad++<20)printf("cmp\n");}}
-}printf("malos %d\n",bad);return 0;}
+}printf("bad %d\n",bad);return 0;}

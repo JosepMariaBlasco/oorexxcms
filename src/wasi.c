@@ -362,8 +362,8 @@ static int readdr(Thr *t, Fn *f, cell *a)
         id = h->ls + i * LSZ; memset(b, 0, 24); n = 24;
         if (id[0] == ' ') { b[n++] = (u8)toasc((u8)id[16]) | 32; }
         else for (j = 0, e = wispth(id); j < 16; j++) {
-            if (j == 8) b[n++] = e ? 0x2E : 0x20;    /* hola.rex, or */
-            c = toasc((u8)id[j]); if (c == 32) continue;  /* Hola REX */
+            if (j == 8) b[n++] = e ? 0x2E : 0x20;    /* hello.rex, or */
+            c = toasc((u8)id[j]); if (c == 32) continue;  /* Hello REX */
             b[n++] = (u8)(e && c > 64 && c < 91 ? c + 32 : c);
         }
         k = i + 1;
