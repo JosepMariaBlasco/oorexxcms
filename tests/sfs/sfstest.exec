@@ -1,0 +1,116 @@
+/* SFSTEST EXEC: ooRexx, and the REXX of CMS, with directories of SFS */
+/* SFSTEST [f g [dirf dirg]]: two letters, and their directories; if  */
+/* not, F G .OOREXX .OOREXX.TESTS. It makes files ZQ* there and in A, */
+/* and erases them. What it finds goes to SFSTEST RESULTS A. Minidisks*/
+/* are good too: then SFSTEST f g - -                                 */
+trace o; address command
+arg f g df dg .
+if f = '' then f = 'F'; if g = '' then g = 'G'
+if df = '' then df = '.OOREXX'; if dg = '' then dg = '.OOREXX.TESTS'
+sfs = df <> '-'
+if length(f g) <> 3 | f = g | f = 'A' | g = 'A' then do
+  say 'SFSTEST f g dirf dirg'; exit 24
+end
+'STATE SFSTEST REX A'
+if rc <> 0 then do; say 'SFSTEST REX A is not here'; exit 28; end
+do i = 1 to 3
+  m = substr('A'f || g, i, 1)
+  'STATE * *' m
+  if rc = 36 then do; say m 'is not accessed'; exit 36; end
+  if zqs(m) > 0 then do; say 'There are files ZQ* on' m; exit 4; end
+end
+'MAKEBUF'
+'ERASE SFSTEST RESULTS A'
+call out '=== SFSTEST' f g df dg date('S') time()
+parse version v; call out v
+
+call out '=== 1. what CMS says of them'
+call cmd 'QUERY CMSLEVEL'
+if sfs then do
+  call cmd 'QUERY FILEPOOL PRIMARY'
+  call cmd 'QUERY LIMITS'
+  call cmd 'LISTDIR'
+end
+call cmd 'QUERY DISK'
+if sfs then call cmd 'QUERY ACCESSED'
+call st '* *' f; call st '* *' g; call st '* * Q'
+call cmd 'LISTFILE * *' f '(LABEL'
+call cmd 'LISTFILE * *' g '(LABEL'
+
+call out '=== 2. the REXX of CMS, with the letter'
+call nat 'ZQN1 DATA' f
+
+if sfs then do
+  call out '=== 3. the REXX of CMS and CMS, with the directory'
+  call nat 'ZQN2 DATA' df
+  call nat 'ZQN3 DATA' dg
+  'EXECIO 1 DISKW ZQN4 DATA' df '(FINIS STRING one'
+  call out 'EXECIO DISKW ZQN4 DATA' df': rc' rc
+  call st 'ZQN4 DATA' df
+  call cmd 'LISTFILE ZQ* *' df
+  call cmd 'ERASE ZQN4 DATA' df
+end
+
+call out '=== 4. ooRexx'
+call wasm 'ALL' f g df
+
+call out '=== 5. one that is only to be read'
+h = ''
+do i = 1 to 18 while h = ''             /* a letter that is free      */
+  m = substr('HIJKLMNOPQRTUVWXBC', i, 1)
+  'STATE * *' m; if rc = 36 then h = m
+end
+if sfs & h <> '' then do
+  'EXECIO 1 DISKW ZQRO DATA' g '1 (FINIS STRING one'
+  call out 'ZQRO DATA' g': rc' rc
+  call cmd 'ACCESS' dg h '(FORCERO'
+  'STATE * *' h
+  if rc <> 36 then do
+    call cmd 'QUERY DISK' h
+    call wasm 'READONLY' h
+    call cmd 'RELEASE' h
+  end
+  'ERASE ZQRO DATA' g
+end
+else call out 'not tried'
+
+call out '=== 6. what is left'
+do i = 1 to 3
+  m = substr('A'f || g, i, 1); call out 'files ZQ* on' m':' zqs(m)
+end
+call out '=== the end'
+say; say 'All done: the results are in SFSTEST RESULTS A'
+'DROPBUF'; exit 0
+
+nat: parse arg id                       /* what LINEOUT makes of it   */
+  call out 'LINEOUT <'id'>' lo(id, 'one') lo(id, 'two') 'close <'cl(id)'>'
+  'FINIS * * *'
+  call out '  exists <'qe(id)'> <'li(id)'> <'li(id)'> close <'cl(id)'>'
+  'FINIS * * *'; call st id; 'ERASE' id
+  call out '  ERASE rc' rc
+  return
+lo: signal on syntax name bad; return lineout(arg(1), arg(2))
+li: signal on syntax name bad; return linein(arg(1))
+cl: signal on syntax name bad; return stream(arg(1), 'C', 'CLOSE')
+qe: signal on syntax name bad
+  return stream(arg(1), 'C', 'QUERY EXISTS')
+bad: return 'SYNTAX' rc
+zqs: arg m_; q_ = queued(); 'LISTFILE ZQ* *' m_ '(STACK LIFO'
+  n_ = queued() - q_; do n_; parse pull .; end; return n_
+st: parse arg s_; 'STATE' s_; call out 'STATE' s_': rc' rc; return
+wasm: parse arg w_; call cmd 'WASM REXX SFSTEST.REX' w_; return
+/* a command, and what it writes; with no PIPE, on the terminal only  */
+cmd: parse arg c_
+  call out '>' c_
+  'STATE PIPE MODULE *'
+  if rc = 0 then do
+    'PIPE (STAGESEP 01) CMS' c_ || d2c(1)'> ZQOUT CMSUT1 A1'
+    r = rc; 'EXECIO * DISKR ZQOUT CMSUT1 A 1 (FINIS STEM O.'
+    if rc = 0 then do i_ = 1 to o.0; call out '  'o.i_; end
+    'ERASE ZQOUT CMSUT1 A'
+  end
+  else do; address cms c_; r = rc; end
+  call out '  rc' r
+  return
+out: parse arg o_; say o_
+  'EXECIO 1 DISKW SFSTEST RESULTS A (FINIS VAR O_'; return
