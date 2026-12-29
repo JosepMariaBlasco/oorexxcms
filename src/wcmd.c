@@ -331,7 +331,7 @@ void wcmend(void)                        /* the last thing that is done */
 #if HI
     whend();
 #ifdef WFAST
-    wjend();
+    wjend(); wcend();
 #endif
 #endif
 }

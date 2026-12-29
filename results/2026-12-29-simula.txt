@@ -1,0 +1,19 @@
+Simula 67 on WASM/CMS, 29 December 2026. The user asked for it. crx-simula f99b467 (Rene Jansen, MIT), on cREXX 227f77d (Sutherland, Jacob,
+Jansen, MIT), compiled with wasi-sdk 34: tests/simula/build.sh. His own package is made with Emscripten and a compiler (simc.wasm) translated to
+WebAssembly: 4.9 MB, and 9 MB of memory. SIMI is the same compiler as bytecode, on the virtual machine of cREXX: 1 MB, and 5 of memory.
+
+VM/370 CE V1R1.2, 15360K: what SIMI makes, and what the programs write, is the same as on Linux and with Wasmtime.
+                      compile, T=   run with (MEM=6), T=
+  RECUR (recursive)          3.7      3.5     5040/7
+  HELLO                      4.2      3.4
+  PETSTORE                  16.6      5.7     a simulation of a shop with processes
+  ARRAY, POINTS              3.6, 3.4         run on Linux only
+tests/esa, a later CMS of 14 and 32 MB: PETSTORE, right, with no option. Not on a real one.
+Linux: the 11 examples of crx-simula, as Wasmtime: 2 do not compile (they want other files); MANDELBROT writes its file.
+
+What it found in WASM/CMS:
+  fd_renumber was not there (freopen wants it). Now it is, and 0, 1 and 2 can be files.
+  A function of 185 KB (the loop of cREXX) wants more than 1 MB while it is prepared, and on VM/370, where a malloc that cannot does not come back,
+  CMS ended the program: DMSFRE159T. Now its big pieces are asked of CMS (cget, src/wcomp.c), and it is a trap, "out of memory (MEM=6 leaves
+  more for the code)". By default SIMRUN has that trap on VM/370; with (MEM=5), (6) or (7) it runs.
+Official tests, the same as always. REXXCPS on VM/370, 50,774; the WASM of before, 47,117 in the same minute.

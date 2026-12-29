@@ -829,8 +829,8 @@ int wfsync(void)                         /* they stay open */
 int wfend(void)                          /* what was left open */
 {
     int i, e, r = 0;
-    for (i = 4; i < NFIL; i++)
-        if (fils[i].kind && (e = wfclos(i)) != 0) r = e;
+    for (i = 0; i < NFIL; i++)
+        if (i != 3 && fils[i].kind && (e = wfclos(i)) != 0) r = e;
     return r;
 }
 /* ---- directories ---- */

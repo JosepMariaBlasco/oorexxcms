@@ -4,6 +4,7 @@
 #include "wasm.h"
 #include "wread.h"
 #include "wops.h"
+#include "wfile.h"
 typedef struct {
     u8 op, unre, live; int nin, nout; u8 *in, *out;
     int h, hc;                           /* values and cells below */
@@ -40,8 +41,46 @@ Ftab *wft;
 #define MARKS
 static u8 *isop;
 #endif
-static void *grow(void *p, u32 n)
-{ p = realloc(p, n); if (!p) rbad("out of memory"); return p; }
+/* the code of a function, or the buffer where it is made, can be of 1 MB.
+   On VM/370 a malloc that cannot does not come back, and what is freed the
+   C library keeps: there they are asked of CMS, which has to have them
+   back at the end */
+#if ('A' & 255) == 0xC1
+#define BIGC 0x10000u
+typedef struct Blk { struct Blk *next; u32 n; } Blk;
+static Blk *blks;
+static void *cget(u32 n)
+{
+    Blk *b;
+    if (n < BIGC || wnewcm()) return wmem(n);
+    n = (n + sizeof(Blk) + 4095) & ~4095u; b = (Blk *)wsget(n);
+    if (!b) rbad("out of memory (MEM=6 leaves more for the code)");
+    b->next = blks; b->n = n; blks = b; return b + 1;
+}
+static void cput(void *p, u32 n)
+{
+    Blk *b = (Blk *)p - 1, **q;
+    if (n < BIGC || wnewcm()) { free(p); return; }
+    for (q = &blks; *q != b; q = &(*q)->next) ;
+    *q = b->next; wsput((u8 *)b, b->n);
+}
+void wcend(void)
+{ Blk *b; while ((b = blks) != 0) { blks = b->next; wsput((u8 *)b, b->n); } }
+#else
+#define BIGC 0x20000u
+#define cget wmem
+#define cput(p, n) free(p)
+void wcend(void) { }
+#endif
+static void *grow(void *p, u32 n)        /* to N, which is the double */
+{
+    void *q;
+    if (n < BIGC) {
+        p = realloc(p, n); if (!p) rbad("out of memory"); return p;
+    }
+    q = cget(n); if (p) { memcpy(q, p, n / 2); cput(p, n / 2); }
+    return q;
+}
 static void e1(u32 v)
 {
     if (!live || !gen) return;
@@ -733,7 +772,7 @@ static int before(Mod *m, u32 fi, Fn *f)
     }
     b = p; p += (n + 3) & ~3u; f->code = c = (u16 *)p;
 #ifdef MARKS
-    f->code = c = (u16 *)wmem(x[0] * sizeof(u16));
+    f->code = c = (u16 *)cget(x[0] * sizeof(u16));
     for (i = 0; i < x[0]; i++) c[i] = (u16)(p[i * 2] << 8 | p[i * 2 + 1]);
 #endif
     for (c--; n; n--) {
@@ -809,8 +848,11 @@ int wcomp(Mod *m, u32 fi, Fn *f)
     body();
     if (f) {
         if (at + (u32)chmax > 8190u) rbad("function too big");
-        f->code = (u16 *)wmem(cn * sizeof(u16));
+        f->code = (u16 *)cget(cn * sizeof(u16));
         memcpy(f->code, cb, cn * sizeof(u16));
+        if (cmaxn * sizeof(u16) >= BIGC) {
+            cput(cb, cmaxn * sizeof(u16)); cb = 0; cmaxn = 0;
+        }
         f->ntr = ntr; f->tr = (Try *)wmem((u32)ntr * sizeof(Try));
         if (ntr) memcpy(f->tr, trs, (u32)ntr * sizeof(Try));
         f->ncode = cn; f->nloc = (int)at; f->maxst = chmax;

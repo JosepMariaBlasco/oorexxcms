@@ -182,6 +182,7 @@ void whmv(u8 *d, u8 *s, u32 n, u32 l);
 int wjit(Fn *f);                         /* to instructions of the 370 */
 u8 *wjres(Fn *f, u16 *pc);
 void wjend(void);
+void wcend(void);                        /* wcomp: its big pieces */
 extern u32 wjn, wjb;
 extern int wheat;                        /* WJIT: after how many calls */
 u8 *whget(u32 n);                        /* wfile: storage up there */

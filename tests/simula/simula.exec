@@ -1,0 +1,14 @@
+/* SIMULA name [(MEM=6)]: compiles NAME SIM A, and runs it. The       */
+/* compiler is crx-simula, by Rene Jansen, on cREXX, on WASM/CMS.     */
+/* (MEM=6) is for VM/370: it leaves storage for the code.             */
+trace o; address command
+arg fn opt .
+if fn = '' then do; say 'SIMULA name [(MEM=6)]'; exit 24; end
+'STATE' fn 'SIM A'; if rc <> 0 then do; say fn 'SIM A?'; exit 28; end
+'WASM SIMI' fn'.SIM' fn'.RXAS'
+if rc <> 0 then do                      /* the errors are in there    */
+  r = rc; 'STATE' fn 'RXAS A'; if rc = 0 then 'TYPE' fn 'RXAS A'
+  exit r
+end
+'WASM' opt 'SIMRUN' fn'.RXAS'
+exit rc

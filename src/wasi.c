@@ -20,7 +20,7 @@ static void p32(Mem *m, u32 a, u32 v)
 #define RET(e) { a[0] = (e); return R_OK; }
 
 static Fil *fof(u32 fd)                  /* a file or a directory */
-{ return fd > 2 && fd < NFIL && fils[fd].kind ? &fils[fd] : 0; }
+{ return fd < NFIL && fils[fd].kind ? &fils[fd] : 0; }
 
 /* UTF-8 to the console: what is in Latin-1, as it is; the rest, a dot */
 static int umore; static u32 uval;
@@ -200,9 +200,21 @@ static int fdseek(Thr *t, Fn *f, cell *a)
 static int fdclose(Thr *t, Fn *f, cell *a)
 {
     (void)t; (void)f;
-    if (a[0] < 3) RET(0)
+    if (a[0] < 3 && !fof(a[0])) RET(0)
     if (a[0] == 3 || !fof(a[0])) RET(E_BADF)
     RET((u32)wfclos((int)a[0]))
+}
+/* what freopen wants: TO is now the file of FROM. 0, 1 and 2 can be files */
+static int fdrenum(Thr *t, Fn *f, cell *a)
+{
+    int e = 0;
+    (void)t; (void)f;
+    if (a[0] < 4 || a[1] == 3 || !fof(a[0])) RET(E_BADF)
+    if (a[1] > 3 && !fof(a[1])) RET(E_BADF)
+    if (a[0] == a[1]) RET(0)
+    if (fof(a[1])) e = wfclos((int)a[1]);
+    fils[a[1]] = fils[a[0]]; memset(&fils[a[0]], 0, sizeof(Fil));
+    RET((u32)e)
 }
 static int prestat(Thr *t, Fn *f, cell *a)
 {
@@ -446,6 +458,7 @@ static struct { char *n; Host h; } tab[] = {
     { "environ_sizes_get", envsz }, { "environ_get", envget },
     { "proc_exit", pexit }, { "fd_fdstat_get", fdstat },
     { "fd_seek", fdseek }, { "fd_close", fdclose },
+    { "fd_renumber", fdrenum },
     { "fd_prestat_get", prestat }, { "fd_prestat_dir_name", prename },
     { "fd_fdstat_set_flags", fdsetf }, { "fd_filestat_get", fdfst },
     { "path_filestat_get", pafst }, { "path_open", paopen },
