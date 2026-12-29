@@ -458,7 +458,8 @@ void wsput(u8 *p, u32 n)
 }
 /* over the 16 MB: GETMAIN and FREEMAIN with LOC=ANY, which a program of
    24 bits can use too. A machine with more than that, DIAGNOSE 60, is not
-   a 370, and has BSM. If there is none: 0 */
+   a 370, and has BSM. If there is none: 0. VM/370+, a VM/370 of 31 bits,
+   has a command for it, HIGHSTOR, when its CMS is the one of EC mode */
 static u32 gmain(u32 n, u32 p, u32 how)
 {
     register u32 r0 __asm__("0"); register u32 r1 __asm__("1");
@@ -468,21 +469,32 @@ static u32 gmain(u32 n, u32 p, u32 how)
         : "+r"(rf), "+r"(r0), "+r"(r1) : : "14", "memory");
     return rf ? 0 : r1;
 }
+static u32 hstor(char *what, u32 n, u32 p)
+{
+    struct { char cmd[8], what[8]; u32 n, p, end[2]; } pl;
+    memcpy(pl.cmd, "HIGHSTOR", 8); memcpy(pl.what, what, 8);
+    pl.n = n; pl.p = p; pl.end[0] = pl.end[1] = 0xFFFFFFFFu;
+    return wsvc202((char *)&pl, 0, 0) ? 0 : pl.p;
+}
 u8 *whget(u32 n)
 {
     static u32 size; u32 p;
     register u32 r2 __asm__("2");
-    if (!wnewcm()) return 0;
     if (!size) {
         r2 = 0; __asm__ __volatile__(" DC X'83220060'" : "+r"(r2));
         size = r2;
     }
     if (size < 0x1000000u + n) return 0;
+    if (!wnewcm()) return (u8 *)hstor("OBTAIN  ", n, 0);
     p = gmain(n, 0, 0x30);
     if (p && p < 0x1000000u) { gmain(n, p, 0x31); p = 0; }
     return (u8 *)p;
 }
-void whput(u8 *p, u32 n) { gmain(n, (u32)p, 0x31); }
+void whput(u8 *p, u32 n)
+{
+    if (wnewcm()) gmain(n, (u32)p, 0x31);
+    else hstor("RELEASE ", n, (u32)p);
+}
 #endif
 static int wmod;                         /* a module: all in one piece */
 static u32 keep = KEEP;

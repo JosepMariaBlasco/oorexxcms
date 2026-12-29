@@ -130,6 +130,11 @@ the linear memory: the module, what it reads and its tables stay below, and all 
 and a few functions (`whmv`, `whl`, `whs`), which go to 31 and come back. So CMS is always called in 24
 bits. It is asked for with `GETMAIN`, `LOC=ANY` (`whget`, in `src/wfile.c`), and cleared as it is touched.
 If there is none, as before. It works on a real VM/ESA 2.4: `results/2026-12-23-31bits.txt`.
+
+**On VM/370+ too**, since 29 December 2026: Mike Beer's VM/370 of 31 bits (<https://vm370plus.com>).
+Under its CMS of EC mode, `IPL 290`, with `DEF STOR 128M`, the memory of the program comes from
+`HIGHSTOR`: ooRexx has held 60 MB of strings. With its `IPL CMS`, as on VM/370:
+`results/2026-12-29-vm370plus.txt`, `tools/vm370plus`.
 `tests/esa/` is what it was tested with: a small S/390 with the calls to CMS that WASM makes.
 
 ## Design

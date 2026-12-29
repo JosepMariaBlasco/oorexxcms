@@ -1,6 +1,6 @@
 #!/bin/bash
 # comp.sh "wmem wexec" [asm]: compiles them in VM/370 and brings back their TEXT in hexadecimal (esa/punch.txt)
-cd /home/claude; C=project/tools/vm370/cms.py; W=project; T=$(mktemp -d); P=$(ls -d vm370/dist/*/io/punch.txt)
+cd /home/claude; C=project/tools/vm370/cms.py; W=project; T=$(mktemp -d); P=${PUN:-$(ls -d vm370/dist/*/io/punch.txt)}
 python3 $W/cms/cards.py $T $W/src/*.c $W/tests/wspec.c $W/kit/hexp.c >/dev/null || exit 1
 python3 -I $C "purge reader all" >/dev/null
 python3 -I $W/cms/send.py $W/cms/o2.parm $T/hexp.c; A=("readcard o2 parm a" "readcard hexp c a" "purge printer all" "gcc hexp (csect cms parm o2" "global txtlib gccres" "load hexp" "genmod hexp" "erase hexp out a")

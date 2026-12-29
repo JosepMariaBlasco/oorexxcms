@@ -1,0 +1,28 @@
+ooRexx on VM/370+, 29 December 2026. VM/370+ is Mike Beer's VM/370 of 31 bits (https://vm370plus.com, kit of 15 October 2026, build 21):
+VM/370 CE V1R1.2 with CP on ESA/390, and a CMS of EC mode (IPL 290) where a program can have storage over the 16 MB, with the command
+HIGHSTOR, by SVC 202. The user asked for it. Parts 1 to 6 of the kit, Hercules 3.13, CPU 3090, 256 MB; tools/vm370plus.
+
+The kit of ooRexx 20261229a, as it was, without a change:
+  IPL CMS (BC mode, 16 MB)            CMS15, all rc 0; CMSTEST 30 good, 0 bad; REXXCPS 43,641
+  IPL 290 (EC mode, DEF STOR 128M)    CMSTEST 30 good, 0 bad; REXXCPS 45,157; the memory, below the line
+
+With whget, src/wfile.c, asking HIGHSTOR for it when CMS says that it is VM/370 and the machine has more than 16 MB (DIAGNOSE 60). Then the
+translated code can have up to 4 MB, as in a later CMS (src/wjit.c). The rest, 31 bits with BSM in WFAST, was there since 23 December:
+  IPL CMS      CMS15, all rc 0; REXXCPS 43,346
+  IPL 290      CMSTEST 30 good, 0 bad; REXXCPS 51,314
+  tests/oorexx/mem.rex 60    60 strings of 1 MB, kept, and all the same after: good. With IPL CMS, error 5, as on VM/370
+               105           error 5 after 60: ooRexx asks for more in large steps, and there are 112 MB in all. No abend
+  SIMULA RECUR, PETSTORE     right, without (MEM=6), which VM/370 needs. T= 6.76 and 19.00, compiling included
+  HIGHSTOR QUERY after each: the 114,688K free again
+
+One run of each, and VM/370+ is not as fast as VM/370 here: do not compare to the last digit.
+VM/370, the same TEXT: CMS15, all rc 0; CMSTEST 30 good; REXXCPS 53,290 and 51,800. Emulator (tests/esa), 14 and 32 MB: HELLO and CPS good, all
+given back. Official tests, the same as always. The TEXT of wfile and wjit, compiled on VM/370 and under IPL 290, is the same, byte by byte.
+
+To know:
+  Its GCC EXEC takes GCC380 always, which needs IPL 290 and more than 16 MB: with IPL CMS it ends in DMSITP141T.
+  Its punch, as it starts, takes class A, not P.
+  CP QUERY VIRTUAL STORAGE loses the first digit over 99999K (their README has it): CMSTEST says 31072K for 128M.
+  A program ended with HX leaves its storage over the 16 MB taken: CMS does not know of it. The next one has only what is below, and MEM.REX 60
+  gives error 5. HIGHSTOR RESET frees it, and all that others have there (XLRES keeps programs in it), or IPL 290 again.
+  Not tried: the whole suite of ooRexx; more than 128 MB.

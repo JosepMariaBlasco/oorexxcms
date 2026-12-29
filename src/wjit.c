@@ -823,7 +823,7 @@ static u8 *room(u32 n)
 {
     u8 *p; u32 k = n > BLK ? (n + 4095) & ~4095u : BLK;
     if (n > aleft) {
-        if (nblk == 80 || atot + k > (wnewcm() ? 0x400000u : 0x80000u))
+        if (nblk == 80 || atot + k > (wnewcm() || whi ? 0x400000u : 0x80000u))
             return 0;
         if (nroom(k)) return 0;
         p = wsget(k); if (!p) return 0;
@@ -838,7 +838,7 @@ int wjit(Fn *f)
     u32 n = f->ncode, i, v, a; u8 *p;
     f->heat = 0x7FFFFFFF;
     if (f->nat) return 1;
-    if (f->host || !f->code || n > (wnewcm() ? 20000u : 8000u)) return 0;
+    if (f->host || !f->code || n > (wnewcm() || whi ? 20000u : 8000u)) return 0;
     if (n > mu) {
         free(of); mu = n + n / 2; mop = mu / 2 + 8;
         a = mu * 7 + mop * (4 + 3 * sizeof(Set)) + 16;
