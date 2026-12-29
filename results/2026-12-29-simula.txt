@@ -7,7 +7,7 @@ VM/370 CE V1R1.2, 15360K: what SIMI makes, and what the programs write, is the s
   RECUR (recursive)          3.7      3.5     5040/7
   HELLO                      4.2      3.4
   PETSTORE                  16.6      5.7     a simulation of a shop with processes
-  ARRAY, POINTS              3.6, 3.4         run on Linux only
+  ARRAY, POINTS              good too, with SIMULA EXEC
 tests/esa, a later CMS of 14 and 32 MB: PETSTORE, right, with no option. Not on a real one.
 Linux: the 11 examples of crx-simula, as Wasmtime: 2 do not compile (they want other files); MANDELBROT writes its file.
 

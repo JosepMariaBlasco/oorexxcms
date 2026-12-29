@@ -10,5 +10,5 @@ if rc <> 0 then do                      /* the errors are in there    */
   r = rc; 'STATE' fn 'RXAS A'; if rc = 0 then 'TYPE' fn 'RXAS A'
   exit r
 end
-'WASM' opt 'SIMRUN' fn'.RXAS'
+address cms 'WASM' opt 'SIMRUN' fn'.RXAS'
 exit rc
