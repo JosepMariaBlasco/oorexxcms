@@ -2,7 +2,7 @@
 /* compiler is crx-simula, by Rene Jansen, on cREXX, on WASM/CMS.     */
 /* (MEM=6) is for VM/370: it leaves storage for the code.             */
 trace o; address command
-arg fn opt .
+arg fn . '(' o ')'; opt = ''; if o <> '' then opt = '('strip(o)')'
 if fn = '' then do; say 'SIMULA name [(MEM=6)]'; exit 24; end
 'STATE' fn 'SIM A'; if rc <> 0 then do; say fn 'SIM A?'; exit 28; end
 'WASM SIMI' fn'.SIM' fn'.RXAS'
