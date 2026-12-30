@@ -1,0 +1,66 @@
+--- src/wasi.c
++++ src/wasi.c
+@@ -418,7 +418,7 @@
+ {
+     Mem *m = mof(t); u32 i; u8 b;
+     (void)f; NEED(a[0], a[1])
+-    if (!seed) seed = (u32)time(0) | 1;
++    if (!seed) seed = getenv("WASMCLK") ? 12345 + 2 * atoi(getenv("WASMCLK")) : (u32)time(0) | 1;
+     for (i = 0; i < a[1]; i++) {
+         seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+         b = (u8)(seed >> 24); mput(m, a[0] + i, &b, 1);
+--- src/wmem.c
++++ src/wmem.c
+@@ -115,6 +115,10 @@
+     u32 old = m->pages;
+     if (n > 65535u - old || (m->max != NOMAX && n > m->max - old))
+         return 0xFFFFFFFFu;
++    { static int g; static unsigned rs; static int init; char *e = getenv("WASMPAGES"); char *r = getenv("WASMRND"); g++;
++      if (!init) { init = 1; rs = r ? (unsigned)atoi(r) * 2654435761u + 1 : 0; }
++      if (e && old + n > (u32)atoi(e)) return 0xFFFFFFFFu;
++      if (r && old > (getenv("WASMFROM") ? (u32)atoi(getenv("WASMFROM")) : 100)) { rs = rs * 1103515245u + 12345; if ((rs >> 16) % 100 < (unsigned)(getenv("WASMPCT") ? atoi(getenv("WASMPCT")) : 30)) return 0xFFFFFFFFu; } }
+     if (m->fix && old + n > (m->cap ? m->cap : wall) >> 16) return 0xFFFFFFFFu;
+     m->pages = old + n; m->size = m->pages << 16;
+     if (m->fix && !m->cap) m->have = m->size;    /* never more than that */
+--- src/wsched.c
++++ src/wsched.c
+@@ -33,6 +33,7 @@
+ #else
+     struct timeval v;
+     gettimeofday(&v, 0); s = (u32)v.tv_sec; us = (u32)v.tv_usec;
++    if (getenv("WASMCLK")) { static unsigned long long k; k += 1500; s = 1767100000u + atoi(getenv("WASMCLK")) + (u32)(k / 1000000); us = (u32)(k % 1000000); }
+ #endif
+     return add64(m32u(s, 1000000000u), mk64(0, us * 1000));
+ }
+@@ -113,6 +114,17 @@
+     if (nkept < KEEP) { kept[nkept++] = t; return; }
+     free(t->stk); free(t->fr); free(t);
+ }
++#include <stdio.h>
++void wbt(Thr *t)
++{
++    int i; fprintf(stderr, "BT tid %u nf %d: %s\n", t->tid, t->nf, t->msg);
++    for (i = t->nf - 1; i >= 0 && i > t->nf - 45; i--) {
++        Frame *f = t->fr + i; int k;
++        fprintf(stderr, "BT f%u +%d", f->f->ix, (int)(f->pc - f->f->code));
++        for (k = 0; k < f->f->ty->pc && k < 5; k++) fprintf(stderr, " %x", f->fp[k]);
++        fprintf(stderr, "\n");
++    }
++}
+ /* MAIN has been entered: until it finishes, or something serious */
+ int wsched(Thr *main)
+ {
+@@ -128,11 +140,12 @@
+                 if (LTU(now, t->until)) continue;
+                 t->waits = 0; *t->wr = 2;
+             }
+-            ran = 1; t->quant = TURN;
++            ran = 1; { static int tn; if (!tn) tn = getenv("WASMTURN") ? atoi(getenv("WASMTURN")) : TURN; t->quant = tn; }
+             rc = wrun(t, 0);
+             nx = t->next;                /* others may have been born */
+             if (rc == R_YIELD || rc == R_BLOCK) continue;
+             if (rc == R_OK && t != main) { finish(t); continue; }
++            if (rc == R_TRAP) wbt(t);
+             if (rc && t != main) main->msg = t->msg;
+             return rc;
+         }

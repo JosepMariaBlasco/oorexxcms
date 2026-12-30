@@ -19,6 +19,7 @@ be in `/home/claude/project`, and work in `/home/claude`.
 | `upsuite.sh` | A clean VM/370 with the kit, the test suite of ooRexx and loose programs. Kill Hercules first |
 | `tally.py SUITE:RES SUITE:RES` | Totals of two runs of the suite, and what changed |
 | `wasmpages.diff`, `low-memory.sh` | Linux with a limit of linear memory (`WASMPAGES`). Use many sizes, not four |
+| `traps.diff`, `names.py` | Linux too, over a copy of the repository (`patch -p0`): when it traps, the calls, with their names; `WASMRND=seed`, `WASMFROM=pages` and `WASMPCT=n`, a memory that sometimes does not grow; `WASMTURN`; and `WASMCLK=n`, a clock of its own, so that a run can be repeated |
 | `machine.py`, `mm.c`, `fill.rex`, `free.rex` | With how much storage something works, and how much is left |
 | `ptime.c`, `countops.py` | CPU by phases (DIAGNOSE C); counts of instructions |
 | `esa/` | For the small S/390 of `tests/esa/`: profile, random programs in four modes, and new decks for `kit/wasm.text` (`comp.sh`, `mk.py`). It wants `/home/claude/esa`, with `esa` compiled there |

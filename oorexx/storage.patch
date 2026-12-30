@@ -300,7 +300,7 @@
  
 --- a/interpreter/streamLibrary/StreamNative.cpp
 +++ b/interpreter/streamLibrary/StreamNative.cpp
-@@ -3871,6 +3878,16 @@
+@@ -3871,6 +3878,21 @@
  
  RexxMethod2(RexxObjectPtr, stream_init, OSELF, self, CSTRING, name)
  {
@@ -316,4 +316,9 @@
 +
      // create a new stream info member
      RexxBufferObject buffer = context->NewBuffer(sizeof(StreamInfo));
++    // no storage for it: the Error 5 is raised on return
++    if (buffer == NULLOBJECT)
++    {
++        return NULLOBJECT;
++    }
      StreamInfo *stream_info = new ((void *)context->BufferData(buffer)) StreamInfo(self, name);

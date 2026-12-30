@@ -32,7 +32,8 @@ Storage
     on VM/ESA, or on VM/370+ with IPL 290, there is more room.
   - When there is almost no storage left, ooRexx may end, with RC 40 and a
     message that begins with WSM006E, and not give an Error 5 that a program
-    can trap. Seen once on VM/370, in the test suite. WASM (MEM=15) gives
+    can trap. Seen once on VM/370, in the test suite; the cause that was
+    found, in making a stream, is mended in this one. WASM (MEM=15) gives
     more storage to ooRexx, and less to files and commands.
   - A file has to fit below the 16 MB line, even if there is more above. On
     VM/370, up to about 1 MB.

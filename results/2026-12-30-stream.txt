@@ -1,0 +1,36 @@
+Why the group Stream trapped once on VM/370: found and mended, 30 December 2026
+===============================================================================
+
+WSM006E Trap: uninitialized element, once of five runs, r14459
+(2026-12-30-trunk.txt). It is ooRexx, and not WASM/CMS: stream_init
+(StreamNative.cpp) asks for a buffer with NewBuffer, which gives NULLOBJECT when
+the heap of Rexx is full, and gives it to BufferData without looking. That is a
+virtual call on a null object: here, a trap; elsewhere it should be a crash
+(not tried).
+
+Not new: the same lines are in r14403, and in trunk as of r14491. storage.patch
+looked first if malloc had room, but the buffer is not of malloc.
+
+Mended in oorexx/storage.patch: if there is no buffer, return; Error 5, which
+NewBuffer left pending, is raised then.
+
+How it was found: Linux, tools/traps.diff, a memory that sometimes does not
+grow. WASMPAGES=134 WASMRND=n WASMFROM=95 WASMPCT=50 WASMCLK=n, group Stream:
+
+                        runs    this trap    Error 5 outside a test
+  r14459, before         160        1 (n=140)         2
+  r14459, mended         275        0                 2
+  r14403, before         371        0                 1
+
+n=140 traps each time before (3 of 3), in BufferData, called by stream_init;
+mended, it ends: 133 tests, 29 failures, 7 errors. A trap once before, with no
+clock of its own, had the same calls. r14403 has not been seen to trap: only
+its source says that it can. No short program has been found that does it.
+
+With it mended:
+  Linux, the whole suite: 23,192 tests, 119 failures and errors, as before.
+  VM/370, Stream alone, four times: it ends, 40, 34, 34 and 34 failures and
+  errors. Not tried: the other groups there, VM/ESA, VM/370+.
+
+The trap of VM/370 left no list of calls: that it was this one is what the same
+message, group and conditions say, and not something seen there.
