@@ -1,0 +1,116 @@
+/* BFSTEST EXEC: opens, writes and reads a file of the byte file      */
+/* system, from the REXX of CMS. BFSTEST filepool filespace           */
+/* What it finds goes to BFSTEST RESULTS A. It makes one file,        */
+/* zqbfs.txt, only if there is none with that name, and erases it.    */
+trace o; address command
+arg pool space .
+if pool = '' then pool = 'VMSYSU'
+if space = '' then do; say 'BFSTEST filepool filespace'; exit 24; end
+pool = strip(pool, 'T', ':')
+root = '/../VMBFS:'pool':'space'/'; path = root'zqbfs.txt'
+made = 0; fd = -1; rv = 0; rcode = 0; reason = 0
+'ERASE BFSTEST RESULTS A'
+call out '=== BFSTEST' date('O') time() path
+parse version v; call out v
+signal on syntax
+
+call out '--- 1 the names of OpenExtensions'
+call apiload 'VMREXOVM'
+names = 'O_RDONLY O_RDWR O_CREAT O_EXCL'
+do i = 1 to words(names)
+  n = word(names, i)
+  if symbol(n) <> 'VAR' then call bad n 'has no value'
+  call out n '=' c2x(value(n)) value(n)
+end
+
+call out '--- 2 who I am'
+uid = 0; address openvm 'BPX1GUI uid'
+call out 'getuid: rc' rc 'uid' uid
+
+call out '--- 3 is there one already?'
+flags = O_RDONLY; mode = 0
+call open
+if rv <> -1 then do
+  call close
+  call bad path 'is there already: nothing done'
+end
+
+call out '--- 4 make it, and write'
+flags = O_CREAT + O_EXCL + O_RDWR
+mode = 384              /* rw-------: S_I... are masks of a byte */
+call open
+if rv = -1 then call bad 'it cannot be made'
+made = 1
+data = 'one' || '15'x || 'two, ' || xrange('00'x, 'FF'x)
+len = length(data); alet = 0
+address openvm 'BPX1WRT fd data alet len rv rcode reason'
+call told 'write of' len
+wrote = rv
+call close
+
+call out '--- 5 read it'
+flags = O_RDONLY; mode = 0
+call open
+if rv = -1 then call bad 'it cannot be opened'
+back = copies(' ', 1000); len = 1000
+address openvm 'BPX1RED fd back alet len rv rcode reason'
+call told 'read'
+got = rv
+call close
+call out 'length of the variable:' length(back)
+if wrote = length(data) & got = wrote & left(back, got) == data
+  then call out 'GOOD: the same bytes'
+  else do
+    call out 'BAD: not the same. It begins with'
+    call out c2x(left(back, 32))
+  end
+
+call out '--- 6 what CMS says of it'
+address cms 'OPENVM LISTFILE' path
+call out 'OPENVM LISTFILE: rc' rc
+call ending 0
+
+open:
+  plen = length(path)
+  address openvm 'BPX1OPN plen path flags mode rv rcode reason'
+  call told 'open' flags mode
+  fd = rv
+  return
+
+close:
+  address openvm 'BPX1CLO fd rv rcode reason'
+  call told 'close'
+  fd = -1
+  return
+
+told:
+  if rc <> 0 then call bad arg(1)': rc' rc
+  if rv = -1 then call out arg(1)': -1, code' rcode 'reason' reason
+  else call out arg(1)':' rv
+  return
+
+out:
+  parse arg line_
+  say line_
+  'EXECIO 1 DISKW BFSTEST RESULTS A (FINIS VAR LINE_'
+  return
+
+bad:
+  parse arg why_
+  call out 'STOP:' why_
+  call ending 1
+
+syntax:
+  call out 'STOP: error' rc 'in line' sigl':' errortext(rc)
+  call ending 1
+
+ending:
+  parse arg code_
+  signal off syntax
+  if made then do
+    made = 0; plen = length(path)
+    address openvm 'BPX1UNL plen path rv rcode reason'
+    call out 'erase: rc' rc 'value' rv
+  end
+  call out '=== end' code_
+  exit code_

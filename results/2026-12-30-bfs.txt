@@ -1,0 +1,29 @@
+The byte file system of a real VM/ESA 2.4, from the REXX of CMS: 30 December
+2026. An idea of the user. tests/bfs/bfstest.exec, with no code of ours in it.
+
+  open, to make it (O_CREAT + O_EXCL + O_RDWR, mode 384)    good
+  write, 265 bytes, with all the values from 00 to FF       265
+  read, asking for 1000                                     265, the same
+  OPENVM LISTFILE                    265 bytes, 'zqbfs.txt', in small letters
+  erase                                                     good
+So a file has the bytes that were written, no more: with no records, no line
+end added, and a name in small letters.
+
+How it is done, seen there:
+  call apiload 'VMREXOVM'       gives O_RDONLY 2, O_RDWR 3, O_EXCL 64,
+                                O_CREAT 128
+  S_IRUSR is 1 and S_IWUSR 128: masks of a byte, not to be added. The mode as a
+  number: 384 is rw-------
+  address openvm 'BPX1WRT fd data alet len rv rcode reason'
+                                data is the variable, not an address
+  BPX1RED                       the same; the variable keeps its length
+  A descriptor may be 0
+  A path with the file space in it, /../VMBFS:pool:space/name, needs no mount
+  Code 129: there is no such file, or no such file space
+
+What a user needs: a UID (POSIXINFO, in the directory of CP), and a file space,
+which an administrator of the file pool makes:
+  ENROLL USER space pool: (BLOCKS 100 BFS USER userid
+
+Not tried: from WASM, whose code is made on VM/370, where there is none of this;
+empty files, directories, long names, dates, and what it does with no room.
