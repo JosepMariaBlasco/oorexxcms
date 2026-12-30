@@ -16,6 +16,12 @@ VM/370 CE V1R1.2, Hercules 3.13, the kit installed with CMS15:
   cps 10 30                                56,457 clauses per second; one run
                                            only: not to be compared
 
-Not tried: the test suite of ooRexx with this revision; VM/ESA; VM/370+.
-The package given until now, and what README, NOTICE and kit/INSTALL.txt say,
-is still r14403.
+Not tried: the test suite of ooRexx with this revision on CMS; VM/ESA; VM/370+.
+The package given until now is r14403.
+
+Later the same day: the suite on Linux, test/trunk r14459, tests/suite/linux.sh:
+23,192 tests, 119 failures and errors; 355 groups with none, 17 with some, 1
+with no result (MethodArgs). With r14403, 23,188 and 118. One of the new tests
+is TEST_FILECOPY_PERMISSIONS (SysFileXXX), which gives a chmod: RC -3.
+What kit/KNOWN.txt says of files, names, dates, storage and environments was
+seen on VM/370 with a short program, with this revision.

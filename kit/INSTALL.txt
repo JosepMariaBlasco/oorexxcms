@@ -1,9 +1,10 @@
-ooRexx for CMS (WASM/CMS)                                     27 December 2026
+ooRexx for CMS @VER@                                        @DATE@
 ==============================================================================
 
-This is ooRexx 5.3.0 beta (trunk, r14403), compiled to WebAssembly, and WASM,
+This is ooRexx 5.4.0 beta (trunk, r14459), compiled to WebAssembly, and WASM,
 a command that runs WebAssembly programs in CMS. It was made for VM/370, and
-it also runs on VM/ESA 2.4 (CMS level 15), in an ordinary user's machine.
+it also runs on VM/370+ (Mike Beer's VM/370 of 31 bits) and on VM/ESA 2.4
+(CMS level 15), in an ordinary user's machine.
 Nothing needs privileges, and nothing is written outside the A disk.
 
 It is a test version. Our source, and how all of it is built, are in
@@ -14,6 +15,7 @@ What there is here
   WASMKIT.BIN   everything for CMS, in one binary file (@SIZE@ bytes)
   CMS15.EXEC    the installer, a text file
   cmssystm.md   the manual of CMSSYSTM CLS: classes and functions for CMS
+  KNOWN.txt     what is known not to work
   LICENSE, NOTICE, licenses/   whose is what. ooRexx is under the Common
                 Public License 1.0
   oorexx/       our changes to ooRexx, and how it is compiled
@@ -21,13 +23,18 @@ What there is here
 
 What you need
 -------------
-  - A virtual machine of 32M is good: ooRexx then has some 10 MB, over the
-    16 MB line. With more, it takes more. With 16M or less it has 7 MB.
+  - On VM/ESA, a virtual machine of 32M is good: ooRexx then has some 10 MB,
+    over the 16 MB line. With more, it takes more. With 16M or less it has
+    7 MB.
       CP QUERY VIRTUAL STORAGE
       CP DEFINE STORAGE 32M        (and then IPL CMS)
+  - On VM/370, a machine of 15M or 16M: ooRexx has some 8 MB.
+  - On VM/370+, it runs as on VM/370 with IPL CMS. To have storage over the
+    16 MB line, use its CMS of EC mode:
+      CP DEFINE STORAGE 128M       (and then IPL 290)
   - About 10 MB free on the A disk while it is installed; about 5 MB after.
-  - CMS Pipelines, if you want ADDRESS ... WITH OUTPUT to catch the output of
-    a CMS command.
+  - On VM/ESA, CMS Pipelines, if you want ADDRESS ... WITH OUTPUT to catch
+    the output of a CMS command.
 
 How to install it
 -----------------
@@ -83,11 +90,12 @@ What to expect
     It took half a minute there. Always give it the 10 and the 30: without
     them it does 100 x 100, 33 times as much.
   - The test suite of ooRexx, the part of the language and its classes, was
-    run on VM/370: 336 of 371 groups with no failure. Most of what fails
-    wants directories, long names, or more storage than there is there.
+    run on VM/370 with an earlier revision, r14403: 336 of 371 groups with no
+    failure. Most of what fails wants directories, long names, or more
+    storage than there is there. KNOWN.txt says what.
 
-What it does not do
--------------------
+What it does not do (more, in KNOWN.txt)
+----------------------------------------
   - No sockets, no other processes, no external libraries (such as rxregexp
     or rxmath).
   - A file is read whole when it is opened, and written when it is closed,

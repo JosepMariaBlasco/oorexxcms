@@ -20,7 +20,7 @@ It works, **on CMS too**: WebAssembly 2.0 without SIMD, with exceptions (`try_ta
 The same results on VM/370 Community Edition V1R1.2 (under Hercules, compiled there with
 its GCC 3.2.3) and on Linux, x86-64 and an emulated big-endian machine (s390x, qemu).
 
-**And ooRexx runs on it**, since 22 December 2026: trunk (r14248 then, r14403 now), compiled to WebAssembly
+**And ooRexx runs on it**, since 22 December 2026: trunk (r14248 then, r14459 now), compiled to WebAssembly
 (`oorexx/`), with `rexx.img` and its programs as CMS files:
 
 ```
@@ -191,7 +191,7 @@ Under its CMS of EC mode, `IPL 290`, with `DEF STOR 128M`, the memory of the pro
 | `oorexx/` | compiling ooRexx for it |
 | `cms/` | preparing and sending the sources; `wfast.asm`, the assembler |
 | `tests/` | the runner of the official tests |
-| `kit/` | for a later CMS: one TEXT, and an EXEC that installs and tries it; `release.sh`, the files to give |
+| `kit/` | for a later CMS: one TEXT, and an EXEC that installs and tries it; `release.sh`, the files to give; `KNOWN.txt`, what does not work; `VERSION` |
 | `cmssystm/` | `cmssystm.cls`, a package of classes and functions for CMS, and its manual; in the kit |
 | `tools/` | scripts to build, test and measure, as they were used |
 | `results/` | what was measured and tested, by date; some programs had other names: `results/README.md` |
