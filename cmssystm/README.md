@@ -1,6 +1,6 @@
 # `cmssystm.cls`
 
-A package for ooRexx on CMS, as `winsystm.cls` is for Windows. An idea of the user. Draft 8, of 26 December 2026, tried on r14403.
+A package for ooRexx for CMS, as `winsystm.cls` is for Windows. An idea of the user. Draft 8, of 26 December 2026, tried on r14403.
 
 | File | What |
 |---|---|

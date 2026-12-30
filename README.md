@@ -1,6 +1,6 @@
-# ooRexx on CMS
+# ooRexx for CMS
 
-ooRexx on a System/370 (VM/370) and on VM/ESA; and **WASM/CMS**, the WebAssembly interpreter
+ooRexx on a System/370 (VM/370), on VM/370+ and on VM/ESA; and **WASM/CMS**, the WebAssembly interpreter
 for CMS that it runs on, which is most of what is here.
 
 An idea by Josep Maria Blasco and Claude, 22 December 2026. It started as a

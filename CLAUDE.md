@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-ooRexx on CMS, and WASM/CMS, the WebAssembly interpreter for CMS on a System/370 that it
+ooRexx for CMS, and WASM/CMS, the WebAssembly interpreter for CMS on a System/370 that it
 runs on. Read `README.md` first. The repository was called `wasmcms` until 26 December 2026.
 **The user** is Josep Maria Blasco, who decides.
 

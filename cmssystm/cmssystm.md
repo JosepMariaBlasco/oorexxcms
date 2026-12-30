@@ -1,4 +1,4 @@
-# CMSSYSTM: classes and functions for ooRexx on CMS
+# CMSSYSTM: classes and functions for ooRexx for CMS
 
 *Draft 8, 26 December 2026. For ooRexx on WASM/CMS.*
 
