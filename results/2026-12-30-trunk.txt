@@ -25,3 +25,15 @@ with no result (MethodArgs). With r14403, 23,188 and 118. One of the new tests
 is TEST_FILECOPY_PERMISSIONS (SysFileXXX), which gives a chmod: RC -3.
 What kit/KNOWN.txt says of files, names, dates, storage and environments was
 seen on VM/370 with a short program, with this revision.
+
+The suite on VM/370, in part: 26 groups, those that failed before and some near
+them. Nothing new but one: Stream ended once, of five runs, with
+  WSM006E Trap: uninitialized element       RC 40, T=62
+after eight other groups in the same session of CMS. Again, the same groups in
+the same order, twice, and alone, and alone with (HEAT=0): it ends, with 34, 40,
+35 and 35 failures. The 1 to 6 more than on Linux are Error 5: it is at the edge
+of the storage. NOT EXPLAINED: why it is a trap, and not Error 5.
+Is it of trunk? On Linux, WASMPAGES, 18 sizes from 110 to 140 pages, 6 times
+each: r14403 ends 108 of 108; r14459, 107 of 108 (Error 5 outside a test), and
+no trap in either. r14459 takes some 64 KB more. Not repeated on VM/370 with
+r14403.
