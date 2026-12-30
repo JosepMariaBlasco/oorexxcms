@@ -1,0 +1,21 @@
+ooRexx trunk r14459 (5.4.0) on WASM/CMS, 30 December 2026
+=========================================================
+
+Before, r14403 (5.3.0, not yet released). Trunk is 5.4.0 since r14437. The
+seven patches of oorexx/ go in as they are, one hunk of names.patch with fuzz.
+WASM TEXT is the one of kit/, not changed.
+
+  REXX-ooRexx_5.4.0(MT)_32-bit 6.07 30 Dec 2026
+
+VM/370 CE V1R1.2, Hercules 3.13, the kit installed with CMS15:
+
+  hello, shapes, files, names, commands    good
+  deep                                     Error 11.1 at depth 1499, trapped
+  cmstest                                  30 good, 0 bad
+  a sort whose comparison removes items    sorted, and goes on (#2349, r14441)
+  cps 10 30                                56,457 clauses per second; one run
+                                           only: not to be compared
+
+Not tried: the test suite of ooRexx with this revision; VM/ESA; VM/370+.
+The package given until now, and what README, NOTICE and kit/INSTALL.txt say,
+is still r14403.

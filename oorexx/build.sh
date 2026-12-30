@@ -3,7 +3,7 @@
 # Needs svn, cmake, make, curl. Usage: oorexx/build.sh WORKDIR  (about five minutes)
 # Leaves WORKDIR/rexx.wasm and WORKDIR/rexx.img.
 set -e
-H=$(cd "$(dirname "$0")" && pwd); mkdir -p "$1"; cd "$1"; W=$PWD; REV=${REV:-14403}
+H=$(cd "$(dirname "$0")" && pwd); mkdir -p "$1"; cd "$1"; W=$PWD; REV=${REV:-14459}
 S=$W/wasi-sdk-34.0-x86_64-linux; T=$W/wasmtime-v40.0.0-x86_64-linux
 [ -d "$S" ] || curl -sSLf https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz | tar xz
 [ -d "$T" ] || curl -sSLf https://github.com/bytecodealliance/wasmtime/releases/download/v40.0.0/wasmtime-v40.0.0-x86_64-linux.tar.xz | tar xJ
