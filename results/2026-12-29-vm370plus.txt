@@ -15,7 +15,13 @@ translated code can have up to 4 MB, as in a later CMS (src/wjit.c). The rest, 3
   SIMULA RECUR, PETSTORE     right, without (MEM=6), which VM/370 needs. T= 6.76 and 19.00, compiling included
   HIGHSTOR QUERY after each: the 114,688K free again
 
-One run of each, and VM/370+ is not as fast as VM/370 here: do not compare to the last digit.
+The REXXCPS above are of one run each, and their differences are noise. Measured again on 30 December, IPL 290, 128M, REXXCPS 10 30, the three
+modules in turns, 6 runs of each, median (lowest to highest):
+  before: memory below, code up to 512 KB            59,820  (58,295 to 60,039)
+  memory over the 16 MB, code up to 512 KB           59,562  (57,802 to 61,096)
+  memory over the 16 MB, code up to 4 MB             59,888  (59,368 to 60,344)
+  the same three with (MEM=7)                        59,326  59,670  60,062
+So it is not faster, nor slower: what is gained is room.
 VM/370, the same TEXT: CMS15, all rc 0; CMSTEST 30 good; REXXCPS 53,290 and 51,800. Emulator (tests/esa), 14 and 32 MB: HELLO and CPS good, all
 given back. Official tests, the same as always. The TEXT of wfile and wjit, compiled on VM/370 and under IPL 290, is the same, byte by byte.
 
