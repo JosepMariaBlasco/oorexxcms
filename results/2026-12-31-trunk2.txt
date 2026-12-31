@@ -6,13 +6,13 @@ storage.patch: SET_LARGEBLOCK is out, it is in trunk; and what is left for
 malloc when the heap grows is 64 KB, not 32 (below). small-heap.patch: only its
 context.
 
-PARSE ENDS. VM/370 CE V1R1.2: 682 tests, 0 failures, T=12 (r14504: Error 5
-before the first one). Linux, WASMPAGES, from 104 to 136, each 2 or 4:
+PARSE ENDS. VM/370 CE V1R1.2: 682 tests, 0 failures, T=12 (r14504: it ended
+in Error 5). Linux, WASMPAGES, from 104 to 136, each 2 or 4:
                                r14504        r14549, 32 KB   r14549, 64 KB
   PARSE ends from              124 pages     108             108
   and with no error from       132           114             116
   Array, errors, 114 to 136    4 to 2        1               3, then 1
-  storage.rex, to 30 rounds    10 of 16      8 of 16         8 of 16
+  storage.rex, to 30 rounds    10 of 16      9 of 16         8 of 16
   CALL, 100 to 126             24 to 33 s    23 to 39 s      -
   RAISE, 100 to 120            8 to 11 s     10 to 15 s      -
 DonationSize: 512 KB, a segment, as trunk has it, and 64 KB give the same in
