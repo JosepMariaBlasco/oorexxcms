@@ -44,6 +44,33 @@ Ready; T=0.04/0.05 10:48:59
 A recursion that is too deep is Error 11, which a program can trap: about 1,500 internal
 calls, or 500 methods.
 
+## The search for programs
+
+`call 'util.cls'`, `::requires 'util.cls'` and `WASM REXX UTIL.CLS`: `util.cls` is not a file, but what
+makes one with each place, `UTIL CLS` on that disk, in capitals. The order is that of ooRexx
+elsewhere, with the disks as the `PATH`:
+
+1. the disk of the program that calls, which nothing hides;
+2. the places that an application gives to the interpreter;
+3. `REXX_PATH`;
+4. the disks, from A to Z.
+
+As always in ooRexx, each type (`.cls`, that of the caller, `.rex`) is looked for in all the places
+before the next one. With a fileid, `call 'UTIL CLS C'`, there is no search. To start one so:
+`WASM REXX 'UTIL CLS C'`. `PARSE SOURCE` gives `UTIL CLS A1`, as the REXX of CMS.
+
+`REXX_PATH` is in the group `OOREXX` of `GLOBALV`: disks, with blanks between them.
+
+```
+GLOBALV SELECT OOREXX SETLP REXX_PATH C F
+```
+
+What has a blank goes in quotes, simple or double, as a string of Rexx. Paths, `'/u/me/my programs'`,
+are for the byte file system, which is not here yet: now they are an error, 48.900. What is typed is
+put in capitals by CMS, so paths will have to be given from an EXEC, `address command 'GLOBALV ...'`.
+VM/370 has no `GLOBALV`: there is one in `globalv/`. Without it there is no `REXX_PATH`, and the
+rest is the same.
+
 ## Files
 
 A name can be given in two ways, which cannot be confused: a fileid has a blank, a path never.
@@ -231,7 +258,7 @@ WASM HELLO
 
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
 host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, the queue, threads' stacks
-of 256 KB, `CMS` in `PARSE SOURCE`, and `USERID()`, which asks CP); and seven patches: `environments.patch`: those of CMS;
+of 256 KB, `CMS` in `PARSE SOURCE`, and `USERID()`, which asks CP); and eight patches: `search.patch`: the search for programs; `environments.patch`: those of CMS;
 `names.patch`: a name with a blank is a fileid, not a path;
 `directories.patch`: capitals, and to look for directories without the size of each file;
 `probe-again.patch`: ooRexx asks if the stack is low only when it is deeper than ever before,

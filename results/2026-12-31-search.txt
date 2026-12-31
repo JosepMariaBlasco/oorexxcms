@@ -1,0 +1,30 @@
+The search for programs, 31 December 2026 (branch nombres, trunk r14504)
+=======================================================================
+
+tests/search/search.exec, VM/370 CE V1R1.2: SRCH REX on A, D and F, WHERE REX
+on A, D and E, UCL CLS on A and E.
+
+  from    REXX_PATH    where.rex    ucl.cls    'WHERE REX A'
+  A       -            A            A          A
+  D       -            D            A          A
+  F       -            A            A          A
+  F       E            E            E          A
+  D       E            D            E          A
+  F       "E" 'D'      E            E          A
+  any     E 'D         48.900, a quote is not closed
+  any     /u/me/lib    48.900, not a disk
+
+The suite on Linux (test r14505): 23,217 tests, 134 failures and errors; before,
+123. The 11 more (5 of QUALIFY, 5 of Stream, 1 of SysSearchPath) take a
+directory from the name of the program itself, and G051 TST A1 has none.
+prep.py: the framework did so too. The suite has not been run on VM/370 with it.
+
+Seen on the way: if GLOBALV is loaded for the first time while WASM runs, it
+stays where our storage was, and the next WASM ends with WSM004E, the image of
+the memory is not right, until NUCXDROP or IPL CMS. So WASM asks for REXX_PATH
+before it takes any. Another nucleus extension, loaded by a command of a
+program, should do the same: not tried.
+
+src/: 27,289 of the official tests (js), with the sanitizers. Not run: s390x
+with qemu, tests/esa, eh, thr and tail. What has changed is only the start
+(wmain, wcmd, wasi).
