@@ -2,7 +2,7 @@
 /* steps until it cannot, closed, read and compared. While it is all in*/
 /* storage: a command, a thread and a small file. Is something left?   */
 parse arg ft step max .
-f = 'growz.'ft; call SysFileDelete f
+f = 'GROWZ' ft~upper 'A'; call SysFileDelete f
 if ft = 'bin' then rec = 'ABCDEFGH'~copies(128)
 else rec = ('ABCDEFGH'~copies(10)~left(63) || '0a'x)~copies(16)
 s = .stream~new(f); o = s~open('write replace'); n = 0; signal on syntax
@@ -22,9 +22,9 @@ end
 say 'read' k 'KB, same' ok
 address command 'STATE GROWZ' ft~upper 'A'; say 'state' rc
 m = .test~new; t = m~start('go'); say 'thread' t~result
-call lineout 'small.dat', 'one line'; call lineout 'small.dat'
-say 'small' linein('small.dat')
-say 'close' s~close; call SysFileDelete 'small.dat'; call SysFileDelete f
+call lineout 'SMALL DAT A', 'one line'; call lineout 'SMALL DAT A'
+say 'small' linein('SMALL DAT A')
+say 'close' s~close; call SysFileDelete 'SMALL DAT A'; call SysFileDelete f
 exit
 syntax: say 'Error' condition('o')~code sigl; call SysFileDelete f; exit
 ::class test

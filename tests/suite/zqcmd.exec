@@ -3,14 +3,13 @@
 /*   RC n    the return code n        SAY text                        */
 /*   CAT     what is in the stack     GREP   its lines, but the empty */
 /*   SORT    its lines, in order                                      */
-/*   WRITE   name.type text: a new file, with this line               */
+/*   WRITE   name type mode text: a new file, with this line          */
 parse arg what rest
 upper what
 if what = 'RC' then exit rest
 if what = 'SAY' then do; say rest; exit 0; end
 if what = 'WRITE' then do
-  parse var rest fn '.' ft text
-  upper fn ft
+  parse var rest fn ft . text
   address command 'ERASE' fn ft 'A'
   push text
   address command 'EXECIO 1 DISKW' fn ft 'A'

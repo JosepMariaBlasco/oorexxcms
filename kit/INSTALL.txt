@@ -61,8 +61,9 @@ How to use it
   OOREXX myprog.rexx                  with another filetype, MYPROG REXX
   WASM REXX myprog.rex one two        the same, without the EXEC
 
-  - A file can be named as in CMS, 'MY DATA A', or as a path, 'my.data' or
-    '/a/my.data'.
+  - A file is named as in CMS, with blanks: 'MY DATA A'. A name without a
+    blank, 'my.data', is a path of the byte file system, which ooRexx cannot
+    use yet: it is an error. To list files, SysFileTree('* DATA A', 'f.').
   - ADDRESS CMS (the one a program starts in) and COMMAND work as in the REXX
     of CMS. PUSH, QUEUE and PULL use the program stack of CMS.
   - WASM (HEAT=0) REXX myprog.rex  only interprets: nothing is translated to

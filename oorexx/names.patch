@@ -26,17 +26,6 @@
  #endif
  
      // does it start with the user home marker?
-@@ -1372,7 +1384,9 @@
-     {
-         return hostFileNames()->isCaseSensitive(name);
-     }
--    return false;                        // WASM/CMS makes them capitals
-+    // WASM/CMS makes a path capitals, but not a fileid
-+    const char *last = strrchr(name, '/');
-+    return orxWasmFileId != NULL && orxWasmFileId(last == NULL ? name : last + 1, NULL);
- #endif
- #if defined HAVE_PC_CASE_SENSITIVE || defined HAVE_FS_CASEFOLD_FL
-     AutoFree tmp = strdup(name);
 --- a/interpreter/streamLibrary/StreamNative.cpp
 +++ b/interpreter/streamLibrary/StreamNative.cpp
 @@ -3451,6 +3451,27 @@
@@ -87,7 +76,25 @@
      return "";
 --- a/interpreter/RexxClasses/StreamClasses.orx
 +++ b/interpreter/RexxClasses/StreamClasses.orx
-@@ -758,6 +758,8 @@
+@@ -627,6 +627,8 @@
+   name = self~normalizePathSyntax(name)
+ 
+   separator = self~separator
++  -- WASM/CMS: a fileid (Sample DATA A) is a whole name, in no directory
++  if name~contains(" "), \self~qualifyImpl(name)~contains(separator) then return name
+ 
+   -- remove leading separators from the name, if there are any
+   name = name~strip("L", separator)
+@@ -738,6 +740,8 @@
+ ::METHOD extension
+   use strict arg
+   path = self~qualifiedPath
++  -- WASM/CMS: of a fileid (Sample DATA A), the type
++  if \path~contains(self~separator) then return path~word(2)
+ 
+   name = path~substr(path~lastPos(self~separator) + 1)
+   -- we search the name portion of the path for the last dot
+@@ -758,6 +762,8 @@
    use strict arg
    path = self~qualifiedPath
    separator = self~separator
@@ -96,6 +103,23 @@
  
    -- all roots have a trailing separator, except \\server\share
    rootSeparator = .true -- assume our root has a trailing separator
+--- a/interpreter/memory/RexxMemory.cpp
++++ b/interpreter/memory/RexxMemory.cpp
+@@ -791,6 +791,14 @@
+             return;
+         }
+     }
++#if defined(ORX_WASM)
++    // CMS: rexx.img is a path, and the file is REXX IMG
++    fullname = "REXX IMG *";
++    if (loadImage(imageBuffer, imageSize, fullname))
++    {
++        return;
++    }
++#endif
+     Interpreter::logicError("cannot locate startup image " BASEIMAGE);
+ }
+ 
 --- a/interpreter/expression/BuiltinFunctions.cpp
 +++ b/interpreter/expression/BuiltinFunctions.cpp
 @@ -2308,6 +2308,11 @@
@@ -125,3 +149,27 @@
          RexxObject *closeResult;
          switch (argcount)
          {
+--- a/interpreter/platform/hosted/SysRexxUtilHosted.cpp
++++ b/interpreter/platform/hosted/SysRexxUtilHosted.cpp
+@@ -321,6 +321,9 @@
+ }
+ 
+ 
++// WASM/CMS (wasmcms.cpp); rexximage is linked without it
++extern "C" int orxWasmFileId(const char *name, char *buffer) __attribute__((weak));
++
+ /**
+  * Is this the name of a file, and not one to look for along NLSPATH?  It is
+  * if it has a directory delimiter, the host's too, or a drive.
+@@ -332,6 +335,11 @@
+     {
+         return true;
+     }
++    // CMS: a fileid, REXX CAT A
++    if (orxWasmFileId != NULL && orxWasmFileId(name, NULL))
++    {
++        return true;
++    }
+     for (const char *p = name; *p != '\0'; p++)
+     {
+         if (*p == '/' || (names != NULL && names->isDelimiter(*p)))

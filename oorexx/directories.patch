@@ -1,14 +1,6 @@
 --- a/interpreter/platform/unix/SysFileSystem.cpp
 +++ b/interpreter/platform/unix/SysFileSystem.cpp
-@@ -1372,6 +1372,7 @@
-     {
-         return hostFileNames()->isCaseSensitive(name);
-     }
-+    return false;                        // WASM/CMS makes them capitals
- #endif
- #if defined HAVE_PC_CASE_SENSITIVE || defined HAVE_FS_CASEFOLD_FL
-     AutoFree tmp = strdup(name);
-@@ -2196,6 +2197,14 @@
+@@ -2196,6 +2196,14 @@
      // requesting everything? we've got what we want
      if (patternSpec == NULL)
      {

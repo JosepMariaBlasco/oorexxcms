@@ -1,0 +1,40 @@
+--- a/interpreter/runtime/RexxUtilCommon.cpp
++++ b/interpreter/runtime/RexxUtilCommon.cpp
+@@ -376,6 +376,12 @@
+ }
+ 
+ 
++#if defined(ORX_WASM)
++// WASM/CMS (wasmcms.cpp); rexximage is linked without it
++extern "C" int orxWasmFilePattern(const char *spec, char *directory, char *pattern) __attribute__((weak));
++#endif
++
++
+ /**
+  * Main method for driving the validation of options and file names and
+  * then performing the file searches.
+@@ -384,6 +390,24 @@
+  */
+ void TreeFinder::findFiles()
+ {
++#if defined(ORX_WASM)
++    // CMS: '* REX A' is a pattern of fileids.  They are in no directory
++    char directory[8], pattern[48];
++    if (orxWasmFilePattern != NULL && orxWasmFilePattern(fileSpec, directory, pattern))
++    {
++        RoutineFileNameBuffer name(context);
++        SysFileIterator finder(directory, pattern, name, options[CASELESS]);
++        SysFileIterator::FileAttributes attributes;
++        while (finder.hasNext())
++        {
++            finder.next(name, attributes);
++            foundFile = name;
++            checkFile(attributes);
++        }
++        finder.close();
++        return;
++    }
++#endif
+     // Get the full path segment and the file name segment by expanding the
+     // file specification string.  It seems highly unlikely, but possible, that
+     // this could fail.

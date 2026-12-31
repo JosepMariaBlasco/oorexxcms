@@ -35,7 +35,6 @@ IMPORT("snapshot") void cmsSnapshot(void);
 static void environment()
 {
     __wasi_size_t count, size;
-    setenv("TMPDIR", "/a", 0);         /* .File~temporaryPath: there is no /tmp */
     if (__wasi_environ_sizes_get(&count, &size) != 0) return;
     uint8_t **names = (uint8_t **)malloc(count * sizeof(uint8_t *) + size);
     if (names == NULL || __wasi_environ_get(names, (uint8_t *)(names + count)) != 0) return;
@@ -139,18 +138,32 @@ int orxWasmFileId(const char *name, char *buffer)
     if (buffer != NULL) { memcpy(buffer, id, n); buffer[n] = 0; }
     return 1;
 }
-/* 1 if NAME, which is not a path with directories, cannot be a file: LINEOUT gives "" */
+/* SysFileTree (filetree.patch): '* REX A' is a pattern of fileids, with * and ?. DIRECTORY (8 bytes),
+   the files of that disk, or of all, for opendir(); PATTERN (48), as they are there: * REX A? */
+int orxWasmFilePattern(const char *spec, char *directory, char *pattern)
+{
+    static const char ok[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-_:$#@*?";
+    char w[3][17] = { "", "", "*" }; int words = 0;
+    for (const char *p = spec; ; words++)
+    {
+        while (*p == ' ') p++;
+        if (*p == 0) break;
+        size_t k = strcspn(p, " ");
+        if (words > 2 || k > 16 || strspn(p, ok) < k) return 0;
+        memcpy(w[words], p, k); w[words][k] = 0; p += k;
+    }
+    if (words < 2) return 0;
+    char *m = w[2];
+    if (*m >= 'a' && *m <= 'z') *m -= 32;
+    if (strcmp(m, "*") != 0 && (*m < 'A' || *m > 'Z' || (m[1] != 0 && (m[1] < '0' || m[1] > '6' || m[2] != 0)))) return 0;
+    sprintf(directory, "* * %c", *m);
+    sprintf(pattern, "%s %s %s%s", w[0], w[1], *m == '*' ? "?" : m, m[1] == 0 ? "?" : "");
+    return 1;
+}
+/* 1 if NAME has a blank, and is neither a fileid nor a path with directories: LINEOUT gives "" */
 int orxWasmBadName(const char *name)
 {
-    static const char ok[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-_:";
-    if (strchr(name, '/') != NULL || orxWasmFileId(name, NULL)) return 0;
-    if (strcasecmp(name, "STDOUT") == 0 || strcasecmp(name, "STDOUT:") == 0 || *name == 0 ||
-        strcasecmp(name, "STDERR") == 0 || strcasecmp(name, "STDERR:") == 0 ||
-        strcasecmp(name, "STDIN") == 0 || strcasecmp(name, "STDIN:") == 0) return 0;
-    size_t n = strspn(name, ok), t;
-    if (n == 0 || n > 8 || name[n] != '.') return 1;
-    t = strspn(name + n + 1, ok);
-    return t == 0 || t > 8 || name[n + 1 + t] != 0;
+    return strchr(name, ' ') != NULL && strchr(name, '/') == NULL && !orxWasmFileId(name, NULL);
 }
 /* what STREAM ... QUERY EXISTS says of a fileid: Sample DATA A1, or nothing */
 const char *orxWasmStoredFileId(const char *name)

@@ -5,8 +5,8 @@ if f = '' then do; say 'It is called by SFSTEST EXEC'; exit 24; end
 .local~good = 0; .local~bad = 0
 address command
 if what = 'READONLY' then steps = 'readonly'
-else steps = 'asks fileid path mixed replace binary big tree',
-  'directory rename commands redirect programs classes dirname clean'
+else steps = 'asks fileid file mixed replace binary big tree',
+  'rename commands redirect programs classes dirname clean'
 do s over steps~makeArray(' ')
   if s = '' then iterate
   say '--' s; call step s, f, g, dir
@@ -56,11 +56,8 @@ syntax:
 ::routine asks                        -- only what they are
   use arg f, g
   do m over .array~of(f, g)
-    d = .File~new('/'m)
-    say '  ' m 'exists' d~exists 'directory' d~isDirectory -
-      'canRead' d~canRead 'canWrite' d~canWrite
-    call is m 'is a directory', d~isDirectory, 1
-    call is m 'can be written', d~canWrite, 1
+    call SysFileTree '* *' m, 'x.', 'FO'
+    say '  ' m 'files' x.0
   end
 
 ::routine fileid
@@ -78,11 +75,11 @@ syntax:
     call is 'append' id, read(id), 'one|two|three'
   end
 
-::routine path
+::routine file
   use arg f, g
-  p = '/'f'/zqtwo.data'
+  p = 'ZQTWO DATA' f
   call is 'write' p, write(p, .array~of('a', '', 'c')), 'READY:'
-  call is 'the same, as a fileid', read('ZQTWO DATA' f), 'a||c'
+  call is 'read' p, read(p), 'a||c'
   x = .File~new(p)
   call is 'exists', x~exists, 1
   call is 'length', x~length, 5
@@ -135,34 +132,25 @@ syntax:
 
 ::routine tree
   use arg f, g
-  call SysFileTree '/'f'/zq*', 'x.', 'FO'
+  call SysFileTree 'ZQ* *' f, 'x.', 'FO'
   say '  ' x.0 'files:' x.~allItems~~remove(1)~toString('L', ' ')
   call is 'SysFileTree FO', x.0, 3
-  call SysFileTree '/'f'/zqone.data', 'y.', 'F'; say '  ' y.1
-  call SysFileTree '/'f'/*', 'z.', 'DO'; say '   directories' z.0
-  call is 'SysFileExists', SysFileExists('/'f'/zqone.data'), 1
-
-::routine directory
-  use arg f, g
-  l = .File~new('/'f)~list
-  n = 0; do x over l; if x~upper~startsWith('ZQ') then n += 1; end
-  say '  ' l~toString('L', ' ')
-  call is 'files ZQ in' f, n, 3
-  l = .File~new('/')~list~toString('L', ' ')
-  say '   / has' l~length 'characters:' l~left(300)
+  call SysFileTree 'ZQONE DATA' f, 'y.', 'F'; say '  ' y.1
+  call SysFileTree '* *' f, 'z.', 'DO'; say '   directories' z.0
+  call is 'SysFileExists', SysFileExists('ZQONE DATA' f), 1
 
 ::routine rename
   use arg f, g
-  a = .File~new('/'f'/zqtwo.data'); b = .File~new('/'f'/zqnew.data')
+  a = .File~new('ZQTWO DATA' f); b = .File~new('ZQNEW DATA' f)
   call is 'renameTo', a~renameTo(b), 1
   call is 'the old one', a~exists, 0
   call is 'the new one', read('ZQNEW DATA' f), 'a||c'
-  r = SysFileCopy('/'f'/zqnew.data', '/'g'/zqnew.data')
+  r = SysFileCopy('ZQNEW DATA' f, 'ZQNEW DATA' g)
   call is 'SysFileCopy to' g, r, 0
-  r = SysFileMove('/'f'/zqnew.data', '/'g'/zqmov.data')
+  r = SysFileMove('ZQNEW DATA' f, 'ZQMOV DATA' g)
   say '   SysFileMove to' g':' r
-  call is 'SysFileDelete', SysFileDelete('/'g'/zqnew.data'), 0
-  call SysFileDelete '/'g'/zqmov.data'
+  call is 'SysFileDelete', SysFileDelete('ZQNEW DATA' g), 0
+  call SysFileDelete 'ZQMOV DATA' g
 
 ::routine commands
   use arg f, g
@@ -187,7 +175,7 @@ syntax:
 ::routine programs                    -- one that is there
   use arg f, g
   call write 'ZQPROG REX' g, .array~of('return "ran" arg(1)')
-  call is 'call by its path', runIt('/'g'/zqprog.rex'), 'ran 7'
+  call is 'call by its fileid', runIt('ZQPROG REX' g), 'ran 7'
   call is 'call by its name', runIt('zqprog.rex'), 'ran 7'
 ::routine runIt
   use arg name
@@ -240,16 +228,15 @@ syntax: return 'Error' condition('o')~code
 ::routine readonly
   use arg h
   address command
-  d = .File~new('/'h)
+  id = 'ZQRO DATA' h; d = .File~new(id)
   say '   exists' d~exists 'canRead' d~canRead 'canWrite' d~canWrite
-  id = 'ZQRO DATA' h
   call is 'read', read(id), 'one'
   r = write('ZQNO DATA' h, .array~of('x'))
   call is 'a new file is refused', r~startsWith('READY'), 0
   'STATE ZQNO DATA' h; call is 'and is not there', rc, 28
   r = write(id, .array~of('two')); say '   replace <'r'>'
   call is 'the old one is as it was', read(id), 'one'
-  say '   SysFileDelete' SysFileDelete('/'h'/zqro.data')
+  say '   SysFileDelete' SysFileDelete(id)
   'STATE' id; call is 'it is still there', rc, 0
   m = .Minidisk~of(h); say '  ' m m~status
   call is 'Minidisk, writable', m~writable, 0

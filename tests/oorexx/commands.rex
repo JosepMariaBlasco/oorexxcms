@@ -13,7 +13,7 @@ address cms 'EXEC HIEXEC THREE' with output stem o.
 say o.0 '['o.1']' rc
 'LISTFILE HELLO REX A (STACK'
 pull l; say 'stack: ['l']'
-s = .stream~new('new.txt'); s~lineout('from ooRexx'); s~flush
+s = .stream~new('NEW TXT A'); s~lineout('from ooRexx'); s~flush
 'TYPE NEW TXT A'
 s~close; 'ERASE NEW TXT A'; say 'rc' rc
 signal on failure

@@ -1,9 +1,8 @@
-/* WASM/CMS: files. A program sees one directory, "/", with the disks
-   inside: /a/hello.rex is HELLO REX A, and /hello.rex is HELLO REX on the
-   first disk that has it (a new one goes to A). A file is read whole
-   when it is opened and written when it is closed.
-   A name with a blank is a fileid, as in the REXX of CMS: "Sample DATA A"
-   is that file, in small letters. A path is always in capitals */
+/* WASM/CMS: files. A name with a blank is a fileid, as in the REXX of
+   CMS: "Sample DATA A" is that file, in small letters. Any other is a
+   path, of the byte file system, which is not here yet: there is only
+   its root, "/", with nothing inside. A file is read whole when it is
+   opened and written when it is closed */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,27 +34,20 @@ int wup(int c)                            /* EBCDIC has holes */
    they are the same when the first one is higher (R15 is not set) */
 static int differ(char *a, char *b, int n)
 { for (; n; n--) if (*a++ != *b++) return 1; return 0; }
-/* in a path, only what is the same in every EBCDIC: not $, # or @ */
-static int okch(int c)
-{
-    static char s[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-_:";
-    return c && strchr(s, c) != 0;
-}
 static int okid(int c)                   /* in a fileid */
-{ return c && (okch(wup(c)) || strchr("$#@", c)); }
-/* 1: a path can say it. 0: only a fileid. -1: neither */
-int wispth(char *id)
 {
-    int i, n, r = 1;
+    static char s[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-_:$#@";
+    return c && strchr(s, wup(c)) != 0;
+}
+static int isid(char *id)                /* a name and a type, good ones */
+{
+    int i, n;
     for (i = 0; i < 16; i += 8) {
         for (n = 8; n && id[i + n - 1] == ' '; n--) ;
-        if (!n) return -1;
-        while (n--) {
-            if (!okid((u8)id[i + n])) return -1;
-            if (!okch((u8)id[i + n])) r = 0;
-        }
+        if (!n) return 0;
+        while (n--) if (!okid((u8)id[i + n])) return 0;
     }
-    return r;
+    return 1;
 }
 void wbinty(char *s)                     /* one more binary type */
 {
@@ -162,7 +154,7 @@ static int sflag(int c)
 }
 /* and its files: LISTFILE puts them over what is in the stack, and we
    take as many lines as there are more */
-static int slist(int c, int (*see)(char *id, int file, int sys), int sys)
+static int slist(int c, int (*see)(char *id))
 {
     static double al[8]; char *t = (char *)al, id[20], b[300];
     int n, k, e = 0;
@@ -175,39 +167,33 @@ static int slist(int c, int (*see)(char *id, int file, int sys), int sys)
         if (k >= 0 && k < 24) b[k] = ' ';
         memcpy(id, b, 8); memcpy(id + 8, b + 9, 8); id[18] = 0;
         id[16] = (char)c; id[17] = b[19];
-        if (!e && b[0] != ' ') e = see(id, 1, sys);
+        if (!e && b[0] != ' ') e = see(id);
     }
     return e;
 }
-static int snew(int disk, int (*see)(char *id, int file, int sys))
+static int snew(int disk, int (*see)(char *id))
 {
     static char l[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    char *p, id[20]; int f, sys, e = 0;
+    char *p; int e = 0;
     for (p = l; *p && !e; p++) {
         if (disk != '*' && disk != *p) continue;
-        f = sflag(*p); if (!f) continue;
-        sys = *p == 'S' || (f & 0xC0) == 0x40;   /* as Y/S */
-        memset(id, ' ', 18); id[18] = 0; id[16] = *p;
-        e = see(id, 0, sys);
-        if (!e && (disk != '*' || !sys)) e = slist(*p, see, sys);
+        if (sflag(*p)) e = slist(*p, see);
     }
     return e;
 }
-/* every disk (FILE = 0) and every file, from the directories which CMS
+/* every file of a disk, or of all (*), from the directories which CMS
    has in storage: the active disk tables, and blocks of entries of 40
    with the next block after them. The first one has before it the length
    of an entry and its own; the others are of 800 */
 #define AT(p, n) (*(u32 *)((p) + (n)) & 0xFFFFFF)
-static int sdir(int disk, int (*see)(char *id, int file, int sys))
+static int sdir(int disk, int (*see)(char *id))
 {
-    u8 *d, *b, *q; char id[20]; int sys, e = 0; u32 n, k;
+    u8 *d, *b, *q; char id[20]; int e = 0; u32 n, k;
     if (wnewcm()) return snew(disk, see);
     for (d = (u8 *)AT((u8 *)0, 0x644); d && !e; d = (u8 *)AT(d, 8)) {
         if (!(d[0x46] & 0x60) || d[0x47] & 5) continue;  /* of OS, DOS */
         if (disk != '*' && d[0x44] != disk) continue;
-        sys = d[0x44] == 'S' || d[0x45] == 'S';
         memset(id, ' ', 18); id[18] = 0; id[16] = (char)d[0x44];
-        if ((e = see(id, 0, sys)) != 0) break;
         n = AT(d, 0x20);                 /* how many files */
         b = (u8 *)AT(d, 0x10); if (!b || !n) continue;
         k = AT(b, 4); if (AT(b, 0) != 40 || !k || k % 40) return E_IO;
@@ -216,7 +202,7 @@ static int sdir(int disk, int (*see)(char *id, int file, int sys))
                 if (!q[0]) continue;     /* erased */
                 n--; if (q[0x19] == '0' && d[0x46] & 0x40) continue;
                 memcpy(id, q, 16); id[17] = (char)q[0x19];
-                e = see(id, 1, sys);
+                e = see(id);
             }
     }
     return e;
@@ -309,12 +295,12 @@ static int sstat(char *id, Finfo *f)
 }
 static int sdisk(int c) { return c == 'A'; }
 static int sro(int c) { return c != 'A'; }
-static int sdir(int disk, int (*see)(char *id, int file, int sys))
+static int sdir(int disk, int (*see)(char *id))
 {
-    DIR *d; struct dirent *x; char id[20], *p; int i, k, e;
+    DIR *d; struct dirent *x; char id[20], *p; int i, k, e = 0;
     memset(id, ' ', 18); id[18] = 0; id[16] = 'A';
     if (disk != '*' && disk != 'A') return 0;
-    e = see(id, 0, 0); d = opendir("."); if (!d) return e;
+    d = opendir("."); if (!d) return e;
     while (!e && (x = readdir(d)) != 0) {
         memset(id, ' ', 16); id[17] = '1'; p = strchr(x->d_name, '.');
         if (!p || p == x->d_name) continue;
@@ -325,7 +311,7 @@ static int sdir(int disk, int (*see)(char *id, int file, int sys))
             if (p[1] == '=') id[i] = *p++;
             i++;
         }
-        if (!*p) e = see(id, 1, 0);
+        if (!*p) e = see(id);
     }
     closedir(d); return e;
 }
@@ -335,9 +321,8 @@ static int sren(char *a, char *b)
 #endif
 
 /* ---- names ---- */
-/* a fileid, S to S + N: two or three words, as they are, but the mode.
-   DISK: what the path said before, or 0 */
-static int fileid(u8 *s, u32 n, char *id, int disk)
+/* a fileid, S to S + N: two or three words, as they are, but the mode */
+static int fileid(u8 *s, u32 n, char *id)
 {
     u32 i = 0; int w = 0, k, c, m, d;
     for (;;) {
@@ -362,60 +347,41 @@ static int fileid(u8 *s, u32 n, char *id, int disk)
     m = id[16]; d = id[17];
     if (m == '*') {
         if (w == 3 && d != ' ') return -E_INVAL;
-        id[17] = '*';
-        if (disk) { id[16] = (char)disk; id[17] = ' '; }
-        return P_FILE;
+        id[17] = '*'; return P_FILE;
     }
     if (!m || !strchr("ABCDEFGHIJKLMNOPQRSTUVWXYZ", m) ||
         (d != ' ' && (!d || !strchr("0123456", d)))) return -E_INVAL;
-    if (disk && m != disk) return -E_INVAL;
     return sdisk(m) ? P_FILE : -E_NOENT;
 }
-/* a path to a fileid: P_FILE, P_DIR (id[16] is the disk or '*'), or
-   an error, negative. CMS has no other files: a name it cannot have */
+/* what a program opens: P_FILE, and its fileid; P_DIR, and id[16]: blank,
+   the root of the byte file system; a letter or '*', the files of that
+   disk or of all, which are the directory "* * A"; or an error, negative:
+   E_NOTSUP is any other path */
 int wpath(u8 *s, u32 n, char *id)
 {
-    u32 i = 0, b, k; int c, disk = 0, got = 0, dots;
-    char *q; int lim;
-    memset(id, ' ', 18); id[16] = '*'; id[18] = 0;
-    while (i < n) {
-        while (i < n && s[i] == 0x2F) i++;
-        for (b = i; i < n && s[i] != 0x2F; i++) ;
-        k = i - b; if (!k) break;
-        if (k == 1 && s[b] == 0x2E) continue;
-        if (k == 2 && s[b] == 0x2E && s[b + 1] == 0x2E) {
-            if (got) return -E_NOTDIR;
-            disk = 0; id[16] = '*'; continue;
-        }
-        if (got) return -E_NOTDIR;
-        if (memchr(s + b, 0x20, k)) {
-            c = fileid(s + b, k, id, disk ? id[16] : 0);
-            if (c < 0) return c;
-            got = 1; continue;
-        }
-        if (k == 1 && !disk) {
-            c = wup(toloc(s[b]));
-            if (!okch(c) || !wup(c) || strchr("0123456789+-_:", c))
-                return -E_INVAL;
-            if (!sdisk(c)) return -E_NOENT;
-            disk = 1; id[16] = (char)c; continue;
-        }
-        q = id; lim = 8; dots = 0;
-        for (; b < i; b++) {
-            if (s[b] == 0x2E) {
-                if (dots++ || q == id) return -E_INVAL;
-                q = id + 8; lim = 8; continue;
-            }
-            c = wup(toloc(s[b]));
-            if (s[b] > 127 || !okch(c)) return -E_INVAL;
-            if (!lim--) return -E_LONG;
-            *q++ = (char)c;
-        }
-        if (!dots || id[8] == ' ') return -E_INVAL;
-        got = 1;
+    int c, dot = 0; u32 k;
+    memset(id, ' ', 18); id[18] = 0;
+    for (;;) {                           /* the root, and what is after */
+        while (n && *s == 0x2F) { s++; n--; }
+        for (k = 0; k < n && s[k] == 0x2E; k++) ;
+        if (!k || k > 2 || (k < n && s[k] != 0x2F)) break;
+        s += k; n -= k; dot = 1;
     }
-    if (got && s[n - 1] == 0x2F) return -E_NOTDIR;    /* hello.rex/ */
-    return got ? P_FILE : P_DIR;
+    if (!n) return P_DIR;
+    if (dot) return -E_NOTSUP;
+    if (n > 4 && s[0] == 0x2A && s[1] == 0x20 && s[2] == 0x2A &&
+        s[3] == 0x20 && (n == 5 || s[5] == 0x2F)) {
+        if (n < 7) {
+            c = s[4] > 127 ? 0 : wup(toloc(s[4]));
+            if (!c || !strchr("*ABCDEFGHIJKLMNOPQRSTUVWXYZ", c))
+                return -E_INVAL;
+            id[16] = (char)c;
+            return c == '*' || sdisk(c) ? P_DIR : -E_NOENT;
+        }
+        s += 6; n -= 6;                  /* one of them */
+    }
+    if (memchr(s, 0x2F, n) || !memchr(s, 0x20, n)) return -E_NOTSUP;
+    return fileid(s, n, id);
 }
 
 /* ---- contents ---- */
@@ -846,15 +812,13 @@ int wfend(void)                          /* what was left open */
     return r;
 }
 /* ---- directories ---- */
-/* the names of a directory, all at once: CMS moves them when a file is
-   erased. In "/", the disks and the files of those which are not of the
-   system, each name once, on the first disk that has it */
-static char *ls; static u32 nls, cls; static int root;
-static int add(char *id, int file, int sys)
+/* the files of a disk, or of all, at once: CMS moves them when one is
+   erased. In "/" there is nothing */
+static char *ls; static u32 nls, cls;
+static int add(char *id)
 {
     char *p;
-    if (file ? root && sys : !root) return 0;
-    if (file && wispth(id) < 0) return 0;
+    if (!isid(id)) return 0;
     if (nls == cls) {
         p = (char *)malloc((cls + 200) * LSZ); if (!p) return E_NOMEM;
         if (ls) { memcpy(p, ls, nls * LSZ); free(ls); }
@@ -866,24 +830,22 @@ static int add(char *id, int file, int sys)
 static int cmp(const void *a, const void *b)
 {
     u8 *p = (u8 *)a, *q = (u8 *)b; int i;
-    for (i = 0; i < LSZ; i++)            /* not the mode */
-        if (p[i] != q[i] && (i < 16 || i > 17)) return p[i] - q[i];
+    for (i = 0; i < LSZ; i++)            /* not the number of the mode */
+        if (p[i] != q[i] && i != 17) return p[i] - q[i];
     return 0;
 }
 int wflist(int fd)
 {
-    Node *d; u32 i, k; int e;
-    ls = 0; nls = cls = 0; root = fils[fd].disk == '*';
-    e = sdir(fils[fd].disk, add);
-    for (d = nodes; d && !e; d = d->next)    /* not written yet */
-        if (!d->gone && (root || d->id[16] == fils[fd].disk ||
-            (d->id[16] == '*' && fils[fd].disk == 'A')))
-            e = add(d->id, 1, 0);
+    Node *d; u32 i, k; int e = 0, c = fils[fd].disk;
+    ls = 0; nls = cls = 0;
+    if (c != ' ') e = sdir(c, add);
+    for (d = c != ' ' ? nodes : 0; d && !e; d = d->next)
+        if (!d->gone && (c == '*' || d->id[16] == c))
+            e = add(d->id);              /* it may not be written yet */
     if (e) { if (ls) free(ls); return e; }
     if (nls) qsort(ls, nls, LSZ, cmp);
     for (i = k = 0; i < nls; i++)
-        if (!k || ls[i * LSZ] == ' ' ||
-            differ(ls + i * LSZ, ls + (k - 1) * LSZ, 16))
+        if (!k || differ(ls + i * LSZ, ls + (k - 1) * LSZ, 17))
             memmove(ls + k++ * LSZ, ls + i * LSZ, LSZ);
     if (fils[fd].ls) free(fils[fd].ls);
     fils[fd].ls = ls; fils[fd].nls = k; return 0;

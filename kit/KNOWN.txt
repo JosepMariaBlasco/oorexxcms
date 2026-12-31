@@ -6,16 +6,21 @@ What is here comes from files, from storage and from what CMS does not have.
 
 Files and directories
 ---------------------
+  - No byte file system, yet. A name without a blank, 'my.data' or
+    '/u/me/my.data', is a path in it, and cannot be opened: LINEOUT gives 1.
+    A file of CMS is 'MY DATA A'. The disks are not directories.
   - No directories can be made. SysMkDir gives 95, and .File~makeDir, 0.
-    A program sees /, with one directory for each disk: /a, /b...
+    .File~temporaryPath is /tmp, which is not there.
   - An empty file cannot be: a file that is opened, and closed with nothing
     written, is not there.
   - The last line of a text file always has an end. CHAROUT of 3 characters
     leaves a file of 4: CHARS says 4, and CHARIN gives a line end after them.
     So a file cannot be made larger, or joined, exactly to the byte. For
     that, a binary type: WASM (DAT) REXX X.REX takes the type DAT as binary.
-  - Names have up to 8 characters, and a type of up to 8. With a longer name,
-    or with no type, LINEOUT gives the null string and writes nothing.
+  - Names have up to 8 characters, and a type of up to 8. With a longer name
+    in a fileid, LINEOUT gives the null string and writes nothing.
+  - The same file with two names, 'MY DATA' and 'MY DATA A', is two streams:
+    if both are open to write, lines are lost. Always use the same one.
   - CALL and ::REQUIRES do not find a program with no type, or with a long
     name.
   - The times of a file cannot be set: SysSetFileDateTime gives -1. On VM/370
@@ -54,6 +59,9 @@ What is not here
   - .RexxInfo~executable and ~libraryPath are .nil.
   - SysGetMessage reads its catalogs as text, and does not know them. It may
     work with WASM (CAT): not tried.
+  - A nucleus extension that a command loads for the first time while ooRexx
+    runs may stay where our storage was: the next WASM ends with WSM004E,
+    until NUCXDROP or IPL CMS. Load it before. (REXX_PATH does so itself.)
   - Commands that need more than 1.6 MB, such as GCC on VM/370. One that takes
     storage without looking can end WASM too, but not CMS.
 

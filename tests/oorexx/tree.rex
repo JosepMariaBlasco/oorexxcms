@@ -1,5 +1,7 @@
-/* SysFileTree: tree.rex SPEC OPTIONS  */
-parse arg spec opt; if spec = "" then spec = "*.*"
+/* SysFileTree: tree.rex SPEC OPTIONS; SPEC, in quotes: '* REX A' FO */
+parse arg spec opt
+if spec~startsWith("'") then parse arg "'" spec "'" opt; opt = opt~strip
+if spec = "" then spec = "* * A"
 call time "R"
 call SysFileTree spec, "f.", opt
 say f.0 "for" spec opt "in" time("E") "seconds"

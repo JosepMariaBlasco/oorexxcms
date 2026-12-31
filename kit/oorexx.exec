@@ -1,5 +1,5 @@
 /* OOREXX name [arguments]: runs an ooRexx program, NAME REX. With    */
-/* another filetype, name.type; and a path, /b/name, is good too      */
+/* another filetype, name.type                                        */
 trace o
 parse arg fn args
 if fn = '' | fn = '?' then do

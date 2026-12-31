@@ -250,12 +250,10 @@ static int path(Thr *t, u32 fd, u32 p, u32 n, char *id)
     }
     if (n > sizeof b) return -E_LONG;
     mget(m, p, b, n);
-    r = wpath(b, n, id);
-    if (r > 0 && id[16] == '*' && h->disk != '*') {
-        id[16] = h->disk; id[17] = ' ';
-    }
-    return r;
+    r = wpath(b, n, id); return r;
 }
+/* a name that no file has: to look for it, it is not there */
+#define NOFILE(r) ((r) == -E_INVAL || (r) == -E_LONG || (r) == -E_NOTSUP)
 #define PATH(r, fd, p, n, id) \
     { r = path(t, fd, p, n, id); if (r == -1000) return R_TRAP; }
 static u32 inode(char *id)
@@ -295,7 +293,7 @@ static int pafst(Thr *t, Fn *f, cell *a) /* fd, flags, path, n, address */
     Mem *m = mof(t); char id[19]; int r; u32 len = 0, mt = 0;
     (void)f; NEED(a[4], 64)
     PATH(r, a[0], a[2], a[3], id)
-    if (r == -E_INVAL || r == -E_LONG) RET(E_NOENT)
+    if (NOFILE(r)) RET(E_NOENT)
     if (r < 0) RET((u32)-r)
     if (r == P_FILE) {
         int e = wfstat(id, &len, &mt); if (e) RET((u32)e)
@@ -309,7 +307,7 @@ static int paopen(Thr *t, Fn *f, cell *a)
     Mem *m = mof(t); char id[19]; int r, e, fd, fl; u32 of = a[4];
     (void)f; NEED(a[10], 4)
     PATH(r, a[0], a[2], a[3], id)
-    if ((r == -E_INVAL || r == -E_LONG) && !(of & O_CRE)) RET(E_NOENT)
+    if (NOFILE(r) && !(of & O_CRE)) RET(E_NOENT)
     if (r < 0) RET((u32)-r)
     if (r == P_DIR) {
         if (of & (O_CRE | O_TRU) || a[6] & 0x40) RET(E_ISDIR)
@@ -334,7 +332,7 @@ static int paunl(Thr *t, Fn *f, cell *a)
     char id[19]; int r;
     (void)f;
     PATH(r, a[0], a[1], a[2], id)
-    if (r == -E_INVAL || r == -E_LONG) RET(E_NOENT)
+    if (NOFILE(r)) RET(E_NOENT)
     if (r < 0) RET((u32)-r)
     RET(r == P_DIR ? E_ISDIR : (u32)wfunln(id))
 }
@@ -343,7 +341,7 @@ static int paren(Thr *t, Fn *f, cell *a) /* fd, old, n, fd, new, n */
     char x[19], y[19]; int r;
     (void)f;
     PATH(r, a[0], a[1], a[2], x)
-    if (r == -E_INVAL || r == -E_LONG) RET(E_NOENT)
+    if (NOFILE(r)) RET(E_NOENT)
     if (r < 0) RET((u32)-r)
     if (r == P_DIR) RET(E_NOTSUP)
     PATH(r, a[3], a[4], a[5], y)
@@ -356,7 +354,7 @@ static int palink(Thr *t, Fn *f, cell *a)    /* there are no links */
     char id[19]; int r; u32 x, y;
     (void)f;
     PATH(r, a[0], a[1], a[2], id)
-    if (r == -E_INVAL || r == -E_LONG) RET(E_NOENT)
+    if (NOFILE(r)) RET(E_NOENT)
     if (r < 0) RET((u32)-r)
     if (r == P_FILE && (r = wfstat(id, &x, &y)) != 0) RET((u32)r)
     RET(E_INVAL)
@@ -365,8 +363,8 @@ static int palink(Thr *t, Fn *f, cell *a)    /* there are no links */
    last one may be cut: the program asks again */
 static int readdr(Thr *t, Fn *f, cell *a)
 {
-    Mem *m = mof(t); Fil *h = fof(a[0]); u32 i, n, k, at = 0; int e, j, c;
-    u8 b[42]; char *id;
+    Mem *m = mof(t); Fil *h = fof(a[0]); u32 i, n, k, at = 0; int e, j;
+    u8 b[48]; char *id;
     (void)f;
     if (!h) RET(E_BADF)
     if (h->kind != P_DIR) RET(E_NOTDIR)
@@ -376,15 +374,13 @@ static int readdr(Thr *t, Fn *f, cell *a)
     }
     for (i = a[3] ? h->nls : a[4]; i < h->nls && at < a[2]; i++) {
         id = h->ls + i * LSZ; memset(b, 0, 24); n = 24;
-        if (id[0] == ' ') { b[n++] = (u8)toasc((u8)id[16]) | 32; }
-        else for (j = 0, e = wispth(id); j < 16; j++) {
-            if (j == 8) b[n++] = e ? 0x2E : 0x20;    /* hello.rex, or */
-            c = toasc((u8)id[j]); if (c == 32) continue;  /* Hello REX */
-            b[n++] = (u8)(e && c > 64 && c < 91 ? c + 32 : c);
+        for (j = 0; j < 18; j++) {       /* HELLO REX A1 */
+            if (j == 8 || j == 16) b[n++] = 0x20;
+            if (id[j] != ' ') b[n++] = (u8)toasc((u8)id[j]);
         }
         k = i + 1;
         b[0] = (u8)k; b[1] = (u8)(k >> 8); b[2] = (u8)(k >> 16);
-        b[16] = (u8)(n - 24); b[20] = id[0] == ' ' ? 3 : 4;
+        b[16] = (u8)(n - 24); b[20] = 4;
         k = inode(id);
         for (j = 8; j < 12; j++, k >>= 8) b[j] = (u8)k;
         if (n > a[2] - at) n = a[2] - at;
@@ -393,13 +389,13 @@ static int readdr(Thr *t, Fn *f, cell *a)
     p32(m, a[5], at);
     RET(0)
 }
-/* directories are disks: none is made or removed, but why not is said */
+/* no directory is made or removed, but why not is said */
 static int padir(Thr *t, Fn *f, cell *a, int rm)
 {
     char id[19]; int r; u32 x, y;
     (void)f;
     PATH(r, a[0], a[1], a[2], id)
-    if (r == -E_INVAL || r == -E_LONG) RET(rm ? E_NOENT : E_NOTSUP)
+    if (NOFILE(r)) RET(rm ? E_NOENT : E_NOTSUP)
     if (r < 0) RET((u32)-r)
     if (r == P_FILE && (r = wfstat(id, &x, &y)) != 0)
         RET(r == E_NOENT && !rm ? E_NOTSUP : (u32)r)
@@ -479,7 +475,7 @@ static int spawn(Thr *t, Fn *f, cell *a)
 int wasires(Imp *im, Ext *x)
 {
     int i;
-    fils[3].kind = P_DIR; fils[3].disk = '*';    /* it is always open */
+    fils[3].kind = P_DIR; fils[3].disk = ' ';    /* it is always open */
     if (im->kind == K_MEM) {             /* env.memory, of the threads */
         memset(x, 0, sizeof *x); x->kind = K_MEM;
         x->m = mnew(im->min, im->max);

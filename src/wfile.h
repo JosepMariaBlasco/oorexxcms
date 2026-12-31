@@ -40,7 +40,7 @@ struct Node { char id[19]; u8 bin, dirty, gone, all, big;
 typedef struct { int kind, fl; Node *d; u32 pos; char disk;
                char *ls; u32 nls; } Fil;   /* a directory: its names */
 #define LSZ 20                           /* a fileid, and its order */
-extern Fil fils[NFIL];                   /* 3 is "/" */
+extern Fil fils[NFIL];                   /* 3 is "/", its disk a blank */
 int wpath(u8 *s, u32 n, char *id);
 int wfstat(char *id, u32 *len, u32 *mtime);
 int wfopen(char *id, int fl, int *fd);
@@ -53,7 +53,6 @@ int wfsync(void);
 void wfcopy(Node *d, u32 i, u8 *b, u32 n);
 int wflist(int fd);
 int wup(int c);                          /* to upper case */
-int wispth(char *id);                    /* a path can say it: HELLO REX */
 u8 *wsget(u32 n);                        /* storage of CMS */
 void wsput(u8 *p, u32 n);
 void wcmend(void);

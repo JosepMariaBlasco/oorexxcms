@@ -1,0 +1,44 @@
+The names of files, 31 December 2026 (branch nombres, trunk r14504)
+===================================================================
+
+With a blank, a file of CMS; with none, a path of the byte file system, which
+is not here: an error. /a, /b... are gone, on all the systems. README, Files.
+
+tests/oorexx/names.rex and dir.rex, VM/370 CE V1R1.2 and Linux: the same,
+but the order of the lists (EBCDIC). Some lines:
+  "Zqsampl DATA A"     exists <Zqsampl DATA A1> LINEIN <mixed>
+  "ZQSAMPL.DATA"       LINEOUT 1 exists <>
+  "/a/zqsampl.data"    LINEOUT 1 exists <>
+  "Zqlongname DATA A"  LINEOUT   exists <>        (the null string)
+  SysFileTree '* EXEC *', FO    61 files, 0.42 s: $DUP EXEC S2 ... CMS15 EXEC A1
+
+FOUND ON THE WAY: .File~new('LINEOUT DAT A', '/') was /LINEOUT DAT A, the same
+file with two names, so two streams, and lines were lost (LINEOUT,
+TEST_RELATIVE_ABSOLUTE). A fileid is a whole name now, and .File leaves the
+directory out. Still so: 'MY DATA' and 'MY DATA A' are two streams.
+
+THE SUITE (test r14505): prep.py writes the names as fileids. Linux:
+                                    tests    failures and errors
+  before (the search only)          23,217   134
+  these names, suite as it was      23,217   370
+  these names, suite with fileids   23,217   134
+Two less: isCaseSensitive is 1, as for Unix. Two more: temporaryPath, which is
+no directory, and SysFileDelete of file/file, 2 and not 20. MethodArgs has no
+result, before and after.
+
+VM/370, the 39 groups that use files, with the same framework: 38 end
+in 400 s: 1,526 tests, 132 failures and errors.
+What is not as on Linux:
+  Macrospace      13 of 38, SysAddRexxMacro gives 7: storage. The version
+                  before gives 13 too; with MEM=10, both 1
+  SysGetMessage   7; with (CAT), 1
+  CHAROUT         3 more, Error 5: storage. Package, 1 more
+  CALL            51 tests, 7, T=390: as main (2026-12-31-trunk.txt)
+Not run on VM/370: the other groups; PARSE did not end in main (subpools).
+
+SEARCH EXEC (with globalv/): as in 2026-12-31-search.txt. CMSTEST: 30 good, 0
+bad. SFSTEST F G - -, two minidisks: 53 good, 0 bad (paths and / are out).
+AFTER REX: no thread can be made after the 7th, before and after.
+
+src/: 27,289 of the official tests (js), x86-64 with the sanitizers, and s390x
+with qemu. Not run: tests/esa, eh, thr and tail.

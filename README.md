@@ -73,25 +73,24 @@ rest is the same.
 
 ## Files
 
-A name can be given in two ways, which cannot be confused: a fileid has a blank, a path never.
+**With a blank, a file of CMS; with none, a path** of the byte file system, which is not here yet: to open
+a path is an error, "No such file or directory", also to write a new one, and VM/370 never had such a system.
+`hello.rex` is one word with a dot, so it is a path; HELLO REX is `'HELLO REX A'`. (To look for a program is
+something else: `call 'hello.rex'` does find HELLO REX, as above.)
 
-- **As in the REXX of CMS**: `LINEIN('Sample DATA A')`. The name and the type exactly as they
+- **A fileid**, as in the REXX of CMS: `LINEIN('Sample DATA A')`. The name and the type exactly as they
   are written, small letters and `$ # @` too; the mode, in any case. Without a mode, or with
   `*`, the first disk that has it, and a new file is not made (`LINEOUT` gives 1). `STREAM(…,
-  'C', 'QUERY EXISTS')` gives `Sample DATA A1`. With a name that cannot be (one word, more than
+  'C', 'QUERY EXISTS')` gives `Sample DATA A1`. With a name that cannot be (more than
   eight letters, a dot in a word), `LINEOUT` gives the null string.
-- **As a path**: a program sees one directory, `/`, with the disks inside: `/b/hello.rex` is
-  `HELLO REX B`; `hello.rex`, the first in the search order, and a new one goes to A. Eight and
-  eight letters, digits and `+ - _ :`, with a dot between them, and always capitals.
-- **Directories** can be listed (`SysFileTree`, `.File~list`), in order: `/b` has the files of
-  that disk. `/` has the disks, and the files of those which are not of the system (S and its
-  extensions), each name once, from the first disk that has it. So from `/`, `SysFileTree` with
-  `S` gives a file twice, `/hello.rex` and `/a/hello.rex`: ask for `/a/*.rex`, or without `S`.
-  A file that a path cannot say is listed as a fileid with no mode, `/y/$BARSCR TEXT` or
-  `/a/Sample DATA`, and can be opened so.
-- **A path is turned into capitals**, as most commands of CMS do, so for ooRexx they do not
-  matter: `*.REX` finds `hello.rex`. CMS itself does tell them apart: `Sample EXEC` is only
-  the fileid.
+- For `.File` a fileid is a whole name, as a path that begins with `/` is: the directory in `.File~new(name,
+  directory)` is not for it. Its extension is the type.
+- **To list files**, `SysFileTree('* REX A', 'f.', 'FO')`: a name, a type and maybe a mode, with `*` and `?`. It gives
+  `HELLO REX A1`. Without a mode, or with `*`, all the disks, S and Y too. Small letters are not
+  capitals, but with the option `I`.
+- **The root**, `/`, is there and is empty, and it is the current directory. The disks are not directories in it: `/a` could be one of
+  the user. `.File~temporaryPath` is `/tmp`, so with nothing there.
+  To be solved with the byte file system: `/HELLO REX A` is taken as the fileid, as the C library takes the `/` off.
 - A file of a disk that is only to be read cannot be opened to write, erased or renamed.
 - **Text**, unless the filetype is one of a list (`btype`, in `src/wfile.c`; more with
   `WASM (DAT PIC) NAME`): each record is a line, EBCDIC 1047 to UTF-8; what is not in
@@ -258,9 +257,9 @@ WASM HELLO
 
 `oorexx/build.sh WORKDIR` makes `rexx.wasm` and `rexx.img`: trunk's WASI build with no
 host; what its hosted layer lets a host define (`wasmcms.cpp`: the commands, the queue, threads' stacks
-of 256 KB, `CMS` in `PARSE SOURCE`, and `USERID()`, which asks CP); and eight patches: `search.patch`: the search for programs; `environments.patch`: those of CMS;
+of 256 KB, `CMS` in `PARSE SOURCE`, and `USERID()`, which asks CP); and nine patches: `search.patch`: the search for programs; `filetree.patch`: `SysFileTree('* REX A')`; `environments.patch`: those of CMS;
 `names.patch`: a name with a blank is a fileid, not a path;
-`directories.patch`: capitals, and to look for directories without the size of each file;
+`directories.patch`: to look for directories without the size of each file;
 `probe-again.patch`: ooRexx asks if the stack is low only when it is deeper than ever before,
 and a second recursion may take more in each level; and `small-heap.patch`: the first allocation of objects, which was 8 MB. The highest address touched goes from 11.1 MB to 5.0. `storage.patch`: when there is no more storage (`results/2026-12-25-storage.txt`); and
 `wasi-files.patch`: WASI has no permissions, and what ooRexx thought of that. Then, with
