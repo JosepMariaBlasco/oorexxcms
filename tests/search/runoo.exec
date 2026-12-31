@@ -1,0 +1,4 @@
+/* RUNOO: for SEARCH EXEC, runs a program of ooRexx */
+parse arg a
+address command 'WASM REXX' a
+if rc \= 0 then say 'rc' rc
