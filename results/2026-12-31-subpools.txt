@@ -1,0 +1,40 @@
+Error 5 with storage that is free: PARSE, and a slip in ooRexx, 31 December 2026
+===============================================================================
+
+The group PARSE ends in Error 5 on VM/370 with r14504, and on Linux with less
+than 132 pages, nearly always at `signal on any` of the framework, where nothing
+traps it yet.
+
+THE CAUSE. NormalSegmentSet::completeSweepOperation (MemorySegment.cpp, line 878
+in r14504; there since r2598) looks for the next subpool with free blocks:
+
+    for (j = i + 1; j < DeadPools; j++)
+        if (!subpools[i].isEmptySingle())        // i: it should be j
+
+Subpool i is empty, or it would not be there: nothing is ever found. So, after
+each collection, a small request with no block of its own size goes to the
+large blocks (over 512 bytes), and if there are none it is Error 5, with free
+blocks between that nobody looks at. With storage to spare nothing is seen.
+
+HOW IT WAS SEEN. Linux, PARSE with 0 to 400 strings of 100 bytes kept from the
+start (12 sizes), to move the place where storage runs out. Runs that end / runs
+with no error in any test:
+    pages                                126       129       132       135
+    r14459, r14488, old storage.patch    8, 11/0   12/0      11/0      12/4, 5
+    r14504, trunk's #2324                4/0       4/0       12/9      12/9
+    r14504, this one                     6/0       6/0       12/9      12/9
+    this one, with j                     12/0      12/0      12/0      12/9
+The slip is in all of them: with the old patch Error 5 came inside a test, which
+trapped it. Why #2324 moves it from there has not been looked at.
+
+WAYS TO MEND IT
+  j        PARSE ends from 126 pages, and on VM/370 (682 tests, 2 errors, T=77).
+           Array, CALL, RAISE and Stream (112, 128) end. But a block is not
+           split when it is used: some storage is lost, PARSE takes 5 to 10 s
+           and not 1 to 2, and storage.rex goes to 28 of 30 (112 to 160), and
+           not to 30; on VM/370 it does not reach the end either.
+  last     The subpools are linked well only when Error 5 is next. PARSE, 126
+           pages: no error at all, so there was storage; but 30 s, collecting,
+           and CALL (112, 128) and Stream (112) do not end in 120 s. No.
+Not in our patches: to be decided. Not tried: the speed with storage to spare,
+the whole suite, and ooRexx native.

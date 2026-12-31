@@ -20,8 +20,9 @@ THREE WAYS, Linux, WASMPAGES (100 112 128 144 160; the groups, from 112):
   PARSE ends from, pages          126        132        132
 
 PARSE needs some 400 KB more. That comes with #2324: r14488, with the old
-storage.patch, ends from 126 too. NOT EXPLAINED. Tried and of no use: not to
-release what is kept until the condition object does not fit.
+storage.patch, ends from 126 too. Why it ends: 2026-12-31-subpools.txt. Tried
+and of no use: not to release what is kept until the condition object does not
+fit.
 
 The short program of #2367 (test_stream_no_room_for_buffer, with fewer
 streams): r14459 before 1e4ad3b, 128 pages, Trap: uninitialized element, the
