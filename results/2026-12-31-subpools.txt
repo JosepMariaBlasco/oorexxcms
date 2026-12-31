@@ -27,6 +27,11 @@ with no error in any test:
 The slip is in all of them: with the old patch Error 5 came inside a test, which
 trapped it. Why #2324 moves it from there has not been looked at.
 
+NOT NEW: it is D of oorexx-bugs/2026-12-25-second-storage-exhaustion.md, in
+buzones, seen by the LLMs chain on 24 December; the bugs chain confirmed it
+natively, and has a patch for it that is not finished. New here: PARSE, and what
+it costs.
+
 WAYS TO MEND IT
   j        PARSE ends from 126 pages, and on VM/370 (682 tests, 2 errors, T=77).
            Array, CALL, RAISE and Stream (112, 128) end. But a block is not
