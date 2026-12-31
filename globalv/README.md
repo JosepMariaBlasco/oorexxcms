@@ -8,7 +8,7 @@ on VM/370 and on a later CMS. ooRexx does not ask for it yet.
 
 ## To install it
 
-On VM/370 Community Edition (tried on V1R1.2): `GLOBALV ASSEMBLE`, `GLVMAKE EXEC` and `GLVTEST EXEC` on
+Only on VM/370: VM/SP, VM/ESA and z/VM have their own. On VM/370 Community Edition (tried on V1R1.2): `GLOBALV ASSEMBLE`, `GLVMAKE EXEC` and `GLVTEST EXEC` on
 the A disk, F 80, and `GLVMAKE`. Then `GLVTEST`, `IPL CMS`, and `GLVTEST 2`. `GLOBALV MODULE` is all that is
 needed later, on any disk.
 

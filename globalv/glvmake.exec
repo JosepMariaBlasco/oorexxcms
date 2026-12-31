@@ -1,6 +1,12 @@
 /* GLVMAKE: GLOBALV MODULE from GLOBALV ASSEMBLE, on VM/370 CE         */
 trace o
 address command
+'STATE CMSHRC MACLIB *'
+if rc \= 0 then do
+  say 'This is not VM/370 Community Edition: there is no CMSHRC MACLIB.'
+  say 'VM/SP and later have their own GLOBALV.  Nothing done.'
+  exit 28
+end
 'STATE GLOBALV ASSEMBLE A'
 if rc \= 0 then do; say 'There is no GLOBALV ASSEMBLE A'; exit 28; end
 address cms
