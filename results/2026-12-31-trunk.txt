@@ -1,0 +1,42 @@
+ooRexx trunk r14504 (5.4.0) on WASM/CMS, 31 December 2026
+=========================================================
+
+Before, r14459. Two findings of this port, or near it, are in trunk now:
+#2367 (stream_init, r14504) and #2324 (Error 5 while Error 5 is raised, r14489).
+Six patches go in as they are. storage.patch is made again: the change of
+stream_init is gone, and what was ours for #2324 is now a few lines over
+trunk's. They keep a smaller block (8 to 4 KB, not 32), keep it at once after
+each Error 5, and as a last resort ask for a segment of 4 KB. The limit of 20
+levels in the traceback stays: it is not in trunk.
+
+THREE WAYS, Linux, WASMPAGES (100 112 128 144 160; the groups, from 112):
+                                  r14459     r14504     r14504, trunk's
+                                  ours       this one   #2324 alone
+  storage.rex, exhaustions        26 12 12   7 30 30    0, the five
+    after "first", of 30          13 13      30 30
+  CALL ends                       3 of 4     4 of 4     2 of 4
+  Array, Stream, RAISE end        4 of 4     4 of 4     3 of 4, each
+  PARSE ends                      3 of 4     2 of 4     2 of 4
+  PARSE ends from, pages          126        132        132
+
+PARSE needs some 400 KB more. That comes with #2324: r14488, with the old
+storage.patch, ends from 126 too. NOT EXPLAINED. Tried and of no use: not to
+release what is kept until the condition object does not fit.
+
+The short program of #2367 (test_stream_no_room_for_buffer, with fewer
+streams): r14459 before 1e4ad3b, 128 pages, Trap: uninitialized element, the
+one of Stream; r14504, trapped 5.0.
+
+Linux, the whole suite, test/trunk r14505: 23,217 tests, 123 failures and
+errors; 355 groups with none, 17 with some, 1 with no result (MethodArgs). The
+four more are new tests of Package (#2346), which make a subdirectory.
+
+VM/370 CE V1R1.2, Hercules 3.13, the kit installed with CMS15:
+  hello; the short program of #2367       good; trapped 5.0
+  storage.rex                             to the end, 30 of 30 (17 before)
+  Stream   133 tests, 34 failures and errors
+  Array    157, 2
+  RAISE     37, 0
+  CALL      51, 7
+  PARSE    Error 5 outside a test: no result
+Not tried: the other groups there; VM/ESA; VM/370+.

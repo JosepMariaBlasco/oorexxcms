@@ -1,6 +1,18 @@
 --- a/interpreter/concurrency/Activity.cpp
 +++ b/interpreter/concurrency/Activity.cpp
-@@ -1407,8 +1407,11 @@
+@@ -1261,6 +1261,11 @@
+ 
+         conditionobj = createExceptionObject(errcode, description, additional, result);
+     }
++    // keep what is left for the next time, before the program takes it
++    if (errcode == Error_System_resources)
++    {
++        memoryObject.reserveRecoverySpace();
++    }
+     // the error of a RAISE that comes after FINALLY clauses of callers have
+     // run: its location is that of the RAISE, taken before the frames
+     // that ran it ended (see currentLocation())
+@@ -1443,8 +1448,11 @@
  
      PackageClass *package = OREF_NULL;
      StackFrameClass *firstFrame = OREF_NULL;
@@ -9,7 +21,7 @@
 +    size_t frames = 0;
  
 -    while (frame != NULL)
-+    while (frame != NULL && (frames++ < 20 || !MemoryObject::isReportingOutOfMemory()))
++    while (frame != NULL && (frames++ < 20 || !isRaisingResources()))
      {
          Protected<StackFrameClass> stackFrame = frame->createStackFrame();
          // save the topmost package object we can find for error reporting
@@ -24,198 +36,93 @@
      deadCache("Large Block Allocation Pool"), requests(0), smallestObject(0), largestObject(0) { }
  
  
-@@ -269,6 +269,97 @@
-     // to potentiall recover from errors in case there is an out of memory error. This
-     // doesn't need to be a full segment worth, 1/2 should do
-     recoverSegment = memory->newSegment(RecoverSegmentSize, RecoverSegmentSize);
-+    recoverBlock = NULL;
-+}
-+
-+
-+// an out of memory condition is being reported
-+static bool reportingResources = false;
-+
-+
-+/**
-+ * Is an out of memory condition being reported?
-+ */
-+bool MemoryObject::isReportingOutOfMemory()
-+{
-+    return reportingResources;
-+}
-+
-+
-+/**
-+ * Once the recovery segment has been used to report an out of memory
-+ * condition, set aside a block of the dead storage after each sweep, to
-+ * be able to report the next one.  It is not in the dead chains, so
-+ * nothing is allocated from it; it is still a dead object of its segment, and
-+ * the next sweep gives it back.
-+ */
-+void NormalSegmentSet::reserveRecoverBlock()
-+{
-+    recoverBlock = NULL;
-+    // while it is being reported, all that there is is for that
-+    if (recoverSegment == NULL && !reportingResources)
-+    {
-+        // what a condition object needs, and not much more
-+        for (size_t size = MemorySegment::SegmentSize / 8; recoverBlock == NULL && size >= MinimumRecoverBlockSize; size -= MinimumRecoverBlockSize / 2)
-+        {
-+            recoverBlock = (DeadObject *)findLargeDeadObject(size);
-+        }
-+        // the object keeps the header of a dead object, with its new size
-+    }
-+}
-+
-+
-+/**
-+ * Add the storage kept aside to the dead chains.
-+ *
-+ * @return true if there was any.
-+ */
-+bool NormalSegmentSet::releaseRecoverStorage()
-+{
+@@ -904,12 +904,11 @@
+ {
+     // The block we had, if any, has been swept with the rest of its segment.
+     // It is still free, but it can be part of a larger block now.
+-    bool hadBlock = recoverBlock != NULL;
+     recoverBlock = NULL;
+ 
+-    // Take a new one only when there is plenty of free storage: a program
+-    // that is still handling the error needs what is left.
+-    if (recoverSegment != NULL || (!hadBlock && deadObjectBytes < RecoverSegmentSize * 4))
++    // The heap is small here: a block is taken as soon as there is one, and it
++    // has what a condition object needs, and not much more.
 +    if (recoverSegment != NULL)
-+    {
-+        addSegment(recoverSegment);
-+        recoverSegment = NULL;
-+        return true;
-+    }
-+    if (recoverBlock != NULL)
-+    {
-+        addDeadObject(recoverBlock);
-+        recoverBlock = NULL;
-+        return true;
-+    }
-+    // the heap could not grow by a whole segment, but it may by a small one
-+    MemorySegment *segment = memory->newSegment(SmallRecoverSegment);
-+    if (segment != NULL)
-+    {
-+        addSegment(segment);
-+        return true;
-+    }
-+    return false;
-+}
-+
-+
-+/**
-+ * Report that there is no more memory.  Creating the condition object needs
-+ * memory too: if there is none for that, reporting it again would
-+ * recurse until the stack ends.
-+ */
-+static void reportOutOfMemory(MemoryObject *memory)
-+{
-+    if (reportingResources)
-+    {
-+        Interpreter::logicError("System resources exhausted, and no storage left to report it");
-+    }
-+
-+    class Reporting
-+    {
-+    public:
-+        Reporting(MemoryObject *m) : memory(m) { reportingResources = true; }
-+        // keep what is left for the next time, before the program takes it
-+        ~Reporting() { reportingResources = false; memory->reserveRecoverBlock(); }
-+        MemoryObject *memory;
-+    } reporting(memory);
-+    reportException(Error_System_resources);
- }
- 
- 
-@@ -886,6 +977,7 @@
-             lastUsedSubpool[i] = usePool;
-         }
-     }
-+    reserveRecoverBlock();
- }
- 
- 
-@@ -1174,16 +1266,21 @@
-                 // out of memory condition. We add this to the segment set, but
-                 // we will not try to use it to satisfy this request. We need this
-                 // to keep from crashing.
--                if (recoverSegment != NULL)
-+                // If it is already being reported (the condition object needs
-+                // storage too), then it is for this request.
-+                if (releaseRecoverStorage() && reportingResources)
-                 {
--                    addSegment(recoverSegment);
--                    recoverSegment = NULL;
-+                    newObject = findObject(allocationLength);
-+                    if (newObject != OREF_NULL)
-+                    {
-+                        return newObject;
-+                    }
-                 }
- 
-                 // if we have gone through all of that and still have nothing,
-                 // this is a real out-of-memory situation.
-                 // can't allocate, report resource error.
--                reportException(Error_System_resources);
-+                reportOutOfMemory(memory);
-             }
-         }
-     }
-@@ -1251,7 +1348,7 @@
-             // if still nothing, we are really and truly out of memory.
-             if (newObject == OREF_NULL)
-             {
--                reportException(Error_System_resources);
-+                reportOutOfMemory(memory);
-             }
-         }
-     }
-@@ -1314,7 +1411,7 @@
-     // if still nothing, we are really and truly out of memory.
-     if (newObject == OREF_NULL)
      {
--        reportException(Error_System_resources);
-+        reportOutOfMemory(memory);
+         return;
      }
-     return newObject;
+@@ -921,8 +920,13 @@
+         return;
+     }
+ 
+-    size_t length = Memory::roundObjectBoundary(RecoverSegmentSize);
+-    DeadObject *block = largeDead.findFit(length);
++    size_t length = 0;
++    DeadObject *block = NULL;
++    for (size_t size = MemorySegment::SegmentSize / 8; block == NULL && size >= MinimumRecoverBlockSize; size -= MinimumRecoverBlockSize / 2)
++    {
++        length = Memory::roundObjectBoundary(size);
++        block = largeDead.findFit(length);
++    }
+     if (block != NULL)
+     {
+         // return what we don't need to the pool
+@@ -953,6 +957,15 @@
+         addDeadObject(recoverBlock);
+         recoverBlock = NULL;
+     }
++    else
++    {
++        // the heap could not grow by a whole segment, but it may by a small one
++        MemorySegment *segment = memory->newSegment(SmallRecoverSegment);
++        if (segment != NULL)
++        {
++            addSegment(segment);
++        }
++    }
  }
+ 
+ 
 --- a/interpreter/memory/MemorySegment.hpp
 +++ b/interpreter/memory/MemorySegment.hpp
-@@ -337,6 +337,8 @@
- {
-   public:
+@@ -441,6 +441,7 @@
+     void    getInitialSet();
+     size_t suggestMemoryExpansion() override;
+     void releaseRecoverySpace();
++    void reserveRecoverySpace();
  
-+    void reserveRecoverBlock();
-+
-     /* the default constructor */
-     NormalSegmentSet()  { ; }
-     NormalSegmentSet(MemoryObject *memory);
-@@ -465,6 +467,9 @@
+   protected:
+     void addDeadObject(DeadObject *object) override;
+@@ -450,8 +451,6 @@
+ 
+   private:
+ 
+-    void reserveRecoverySpace();
+-
+     // index of first dead free chain.  We start with the previous
+     // chain, as older tokenized images can contain objects smaller
+     // than our minimum.  If these are garbage collected individually,
+@@ -467,6 +466,9 @@
+ 
      // the threshold to trigger expansion of the normal segment set.
      static const double NormalMemoryExpansionThreshold;
-     // allocation request for the recovery segment
 +    // the last resort to report that there is no memory
 +    static const size_t SmallRecoverSegment = MemorySegment::SegmentSize / 16;
 +    static const size_t MinimumRecoverBlockSize = MemorySegment::SegmentSize / 32;
+     // allocation request for the recovery segment
      static const size_t RecoverSegmentSize = ((MemorySegment::SegmentSize/2) - MemorySegment::MemorySegmentOverhead);
      // initial allocation size for normal space.
-     static const size_t InitialNormalSegmentSpace;
-@@ -522,7 +527,9 @@
-     DeadObjectPool largeDead;             /* the set of large dead objects */
-     DeadObjectPool subpools[DeadPools];   /* our set of allocation subpools */
-     size_t lastUsedSubpool[DeadPools + 1];/* a look-aside index to tell us what pool to use for a given size */
-+    bool releaseRecoverStorage();
-     MemorySegment *recoverSegment;        /* our last-ditch memory segment */
-+    DeadObject *recoverBlock;             /* what replaces it once it has been used */
- };
- 
- 
 --- a/interpreter/memory/RexxMemory.hpp
 +++ b/interpreter/memory/RexxMemory.hpp
-@@ -198,6 +198,8 @@
-     inline StringTable *getGlobalStrings() { return globalStrings; }
-     // the bytes of live objects in the normal segment set at the last collection
-     inline size_t normalLiveBytes() { return newSpaceNormalSegments.liveBytes(); }
-+    inline void reserveRecoverBlock() { newSpaceNormalSegments.reserveRecoverBlock(); }
-+    static bool isReportingOutOfMemory();
-     void        addWeakReference(WeakReference *ref);
-     void        checkWeakReferences();
-     void        addGlobalReference(RexxInternalObject *obj);
+@@ -192,6 +192,7 @@
+     void        dumpImageStats();
+     void        scavengeSegmentSets(MemorySegmentSet *requester, size_t allocationLength);
+     void        transferSegmentToNormalSet(MemorySegment *segment);
++    inline void reserveRecoverySpace() { newSpaceNormalSegments.reserveRecoverySpace(); }
+     inline void releaseRecoverySpace() { newSpaceNormalSegments.releaseRecoverySpace(); }
+     void        setUpMemoryTables(MapTable *old2newTable);
+     void        collectAndUninit(bool clearStack);
 --- a/interpreter/platform/unix/MemorySupport.cpp
 +++ b/interpreter/platform/unix/MemorySupport.cpp
 @@ -44,6 +44,9 @@
@@ -300,7 +207,7 @@
  
 --- a/interpreter/streamLibrary/StreamNative.cpp
 +++ b/interpreter/streamLibrary/StreamNative.cpp
-@@ -3871,6 +3878,21 @@
+@@ -3884,6 +3884,16 @@
  
  RexxMethod2(RexxObjectPtr, stream_init, OSELF, self, CSTRING, name)
  {
@@ -316,9 +223,4 @@
 +
      // create a new stream info member
      RexxBufferObject buffer = context->NewBuffer(sizeof(StreamInfo));
-+    // no storage for it: the Error 5 is raised on return
-+    if (buffer == NULLOBJECT)
-+    {
-+        return NULLOBJECT;
-+    }
-     StreamInfo *stream_info = new ((void *)context->BufferData(buffer)) StreamInfo(self, name);
+     // no storage for the buffer: the error is raised on return

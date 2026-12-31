@@ -32,8 +32,7 @@ Storage
     on VM/ESA, or on VM/370+ with IPL 290, there is more room.
   - When there is almost no storage left, ooRexx may end, with RC 40 and a
     message that begins with WSM006E, and not give an Error 5 that a program
-    can trap. Seen once on VM/370, in the test suite; the cause that was
-    found, in making a stream, is mended in this one. WASM (MEM=15) gives
+    can trap. WASM (MEM=15) gives
     more storage to ooRexx, and less to files and commands.
   - A file has to fit below the 16 MB line, even if there is more above. On
     VM/370, up to about 1 MB.
@@ -60,7 +59,7 @@ What is not here
 
 Of ooRexx itself
 ----------------
-  - This is ooRexx 5.4.0 beta (trunk, r14459), not a release.
+  - This is ooRexx 5.4.0 beta (trunk, r14504), not a release.
   - nthWeekdayOfMonth, a new method of DateTime, gives error 88.917 with
     '1st', '2nd', '3rd'...
 
@@ -72,8 +71,8 @@ Where this comes from
                           this one, Linux    r14403, VM/370
     groups, no failure          355                336
     groups, some failure         17                 35
-    tests                    23,192             21,822
-    failures and errors         119                175
+    tests                    23,217             21,822
+    failures and errors         123                175
 
   The same interpreter of WebAssembly runs on both. The whole suite has not
   been run with this revision on CMS, and never on VM/ESA or on VM/370+.
