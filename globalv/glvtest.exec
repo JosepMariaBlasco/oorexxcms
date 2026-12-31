@@ -47,7 +47,7 @@ call is 'no function', do1(''), 24
 r = rc
 'GLOBALV SELECT ZQ1 GET BIG'
 call is 'over 255', r length(big), '1 255'
-call is 'GRPSTACK', (pos('|ZQ1|', '|'st('GRPSTACK')'|') > 0), 1
+call is 'GRPSTACK', (pos('|ZQ1     |', '|'st('GRPSTACK')'|') > 0), 1
 'GLOBALV SELECT ZQ1 PURGE'
 call is 'PURGE of one', st('SELECT ZQ1 STACK A')st('SELECT ZQ2 STACK A'),
   , 'other'

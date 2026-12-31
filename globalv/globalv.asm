@@ -107,7 +107,7 @@ GONE     CALLX PURGEALL            NUCXDROP
 *
 * The arguments go to LINE.  With no extended list, only tokens
 *
-ARGS     MVI   UPPER,1             names in capitals?
+ARGS     MVI   UPPER,1             in capitals?
          LA    R3,LINE
          CLM   R1,8,=X'0B'
          BE    ARGE
@@ -156,8 +156,16 @@ ARGE     MVI   TOKENS,0
          LR    R4,R2
          MVCL  R4,R14
 ARGX     ST    R3,LEND
-         LA    R3,LINE
-         ST    R3,LCUR
+         LA    R2,LINE
+         ST    R2,LCUR
+         CLI   UPPER,0
+         BE    ARGD
+         SR    R3,R2
+         BNP   ARGD
+ARGU     TR    0(1,R2),CAPITALS    all of it, the values too, as in IBM
+         LA    R2,1(,R2)
+         BCT   R3,ARGU
+ARGD     DS    0H
 *
 * What is asked
 *
@@ -356,13 +364,8 @@ GRPS3    LTR   R4,R4
          BZ    EXIT
          LR    R8,R4
          LA    R5,4(,R4)
-         LA    R6,8
-GRPS4    LA    R1,0(R6,R5)
-         BCTR  R1,0
-         CLI   0(R1),C' '
-         BNE   GRPS5
-         BCT   R6,GRPS4
-GRPS5    CALLX PUSH
+         LA    R6,8                always 8, with blanks
+         CALLX PUSH
          B     GRPS1
 PURGE    CALLX FINDG               its variables; the group stays
          LTR   R2,R2
@@ -459,19 +462,13 @@ TOKEN    MVC   TOK,=CL8' '
          TR    TOK,CAPITALS
          BR    R14
 TOKMVC   MVC   TOK(0),0(R5)
-* NAME: it is the name.  In capitals, if CMS does that with the line
+* NAME: it is the name
 NAME     C     R6,=F'255'
          BNH   NAME1
          LA    R6,255
          MVC   RC,=F'1'
 NAME1    STM   R5,R6,NAMP
-         CLI   UPPER,0
-         BER   R14
-         LR    R1,R6
-         BCTR  R1,0
-         EX    R1,NAMETR
          BR    R14
-NAMETR   TR    0(0,R5),CAPITALS
 * TYPE: R6 bytes of OUTB, in lines that fit
 TYPE     IN    STYPE
          LA    R2,OUTB
