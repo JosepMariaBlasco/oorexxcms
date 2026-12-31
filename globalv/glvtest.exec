@@ -1,0 +1,100 @@
+/* GLVTEST: what GLOBALV does.  For VM/370 and for a later CMS       */
+/* It uses the groups ZQ1 and ZQ2, and LASTING and SESSION GLOBALV.  */
+/* GLVTEST: the first part.  GLVTEST 2: after IPL CMS                */
+trace o
+good = 0; bad = 0
+address command
+parse arg part .
+if part = 2 then signal second
+'GLOBALV SELECT ZQ1 PURGE'
+'GLOBALV SELECT ZQ2 PURGE'
+call is 'SET, one name', do1('SELECT ZQ1 SET A 1 B 2'), 0
+call is 'STACK, the order', st('SELECT ZQ1 STACK A B'), '1|2'
+'GLOBALV SELECT ZQ1 SETL C Mixed case,  two  blanks'
+call is 'SETL', rc st('SELECT ZQ1 STACK C'), '0 Mixed case,  two  blanks'
+long = '/u/josep/mis programas/' || copies('x', 150)
+'GLOBALV SELECT ZQ1 SETL LONG' long
+v = ''; long2 = long
+'GLOBALV SELECT ZQ1 GET LONG'
+call is 'GET, 173 characters', rc (long = long2), '0 1'
+'GLOBALV SELECT ZQ1 SET A changed'
+call is 'SET again', st('SELECT ZQ1 STACK A B'), 'changed|2'
+call is 'one that is not', st('SELECT ZQ1 STACK NOTHERE'), ''
+call is 'other group', st('SELECT ZQ2 STACK A'), ''
+'GLOBALV SELECT ZQ2 SET A other'
+call is 'two groups', st('SELECT ZQ1 STACK A')st('SELECT ZQ2 STACK A'),
+  , 'changedother'
+'GLOBALV SELECT ZQ2'
+call is 'SELECT stays', st('STACK A'), 'other'
+call is 'SELECT for once', st('SELECT ZQ1 STACK B')st('STACK A'), '2other'
+'GLOBALV SELECT'
+call is 'SELECT, back to UNNAMED', st('STACK A'), ''
+a = 'xx'; b = 'yy'
+'GLOBALV SELECT ZQ1 GET A B'
+call is 'GET', rc a b, '0 changed 2'
+name = 'from REXX, with blanks'; st.1 = 'a stem'
+'GLOBALV SELECT ZQ1 PUT NAME ST.1'
+r = rc; name = ''; st.1 = ''
+'GLOBALV SELECT ZQ1 GET NAME ST.1'
+call is 'PUT', r name'|'st.1, '0 from REXX, with blanks|a stem'
+'GLOBALV SELECT ZQ1 SET EMPTY'
+empty = 'x'
+'GLOBALV SELECT ZQ1 GET EMPTY'
+call is 'a null value', rc '('empty')', '0 ()'
+call is 'not a function', do1('SELECT ZQ1 BANANA'), 4
+call is 'no function', do1(''), 24
+'GLOBALV SELECT ZQ1 SETL BIG' copies('y', 300)
+r = rc
+'GLOBALV SELECT ZQ1 GET BIG'
+call is 'over 255', r length(big), '1 255'
+call is 'GRPSTACK', (pos('|ZQ1|', '|'st('GRPSTACK')'|') > 0), 1
+'GLOBALV SELECT ZQ1 PURGE'
+call is 'PURGE of one', st('SELECT ZQ1 STACK A')st('SELECT ZQ2 STACK A'),
+  , 'other'
+'GLOBALV SELECT ZQ1 SETLP KEEP for   ever'
+r = rc
+'GLOBALV SELECT ZQ1 SETLP KEEP2 one'
+'GLOBALV SELECT ZQ1 SETP KEEP2 two GONE x'
+'GLOBALV SELECT ZQ1 SETP GONE'
+'GLOBALV SELECT ZQ1 SETS SES yes'
+'GLOBALV SELECT ZQ1 SET MEM no'
+call is 'to the files', r rc, '0 0'
+put = 'by PUTP'
+'GLOBALV SELECT ZQ1 PUTP PUT'
+call is 'PUTP', rc, 0
+say ' '
+'GLOBALV SELECT ZQ1 LIST'
+'GLOBALV GRPLIST'
+say good 'good,' bad 'bad.  Now IPL CMS, and GLVTEST 2'
+exit bad
+second:
+call is 'after IPL', st('SELECT ZQ1 STACK KEEP KEEP2 SES PUT'),
+  , 'for   ever|two|yes|by PUTP'
+call is 'only in storage', st('SELECT ZQ1 STACK MEM GONE'), '|'
+'GLOBALV INIT'
+call is 'INIT again', rc st('SELECT ZQ1 STACK KEEP2'), '0 two'
+say ' '
+'GLOBALV SELECT ZQ1 LIST'
+say good 'good,' bad 'bad'
+exit bad
+do1:
+  'GLOBALV' arg(1)
+  return rc
+st: procedure
+  n = queued()
+  'GLOBALV' arg(1)
+  if rc \= 0 then return 'RC' rc
+  o = ''
+  do i = 1 to queued() - n
+    parse pull l
+    if i > 1 then o = o'|'
+    o = o || l
+  end
+  return o
+is:
+  if arg(2) == arg(3) then do; good = good + 1; say 'good ' arg(1); end
+  else do
+    bad = bad + 1
+    say '*BAD*' arg(1)': <'arg(2)'>, and not <'arg(3)'>'
+  end
+  return

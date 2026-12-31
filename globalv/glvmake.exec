@@ -1,0 +1,17 @@
+/* GLVMAKE: GLOBALV MODULE from GLOBALV ASSEMBLE, on VM/370 CE         */
+trace o
+address command
+'STATE GLOBALV ASSEMBLE A'
+if rc \= 0 then do; say 'There is no GLOBALV ASSEMBLE A'; exit 28; end
+address cms
+'GLOBAL MACLIB CMSHRC CMSLIB DMSGPI OSMACRO'
+'ASMAHL GLOBALV (NOTERM'
+if rc > 4 then do; say 'ASMAHL:' rc', see GLOBALV LISTING'; exit rc; end
+'SET CMSTYPE HT'
+'NUCXDROP GLOBALV'
+'SET CMSTYPE RT'
+'LOAD GLOBALV (ORIGIN TRANS CLEAR'
+if rc = 0 then 'GENMOD GLOBALV (SYSTEM'
+if rc \= 0 then do; say 'LOAD or GENMOD:' rc; exit rc; end
+'ERASE GLOBALV LISTING A'
+say 'GLOBALV MODULE A is ready.  To try it: GLVTEST'
