@@ -1,0 +1,122 @@
+--- a/interpreter/platform/unix/SysFileSystem.cpp
++++ b/interpreter/platform/unix/SysFileSystem.cpp
+@@ -200,6 +200,15 @@
+ RexxString* SysFileSystem::extractDirectory(RexxString *file)
+ {
+     const char *pathName = file->getStringData();
++#if defined(ORX_WASM)
++    // CMS: of HELLO REX C, the disk
++    char fileId[24];
++    if (orxWasmFileId != NULL && orxWasmFileId(pathName, fileId))
++    {
++        const char *mode = strrchr(fileId, ' ') + 1;
++        return strchr(fileId, ' ') + 1 == mode ? OREF_NULL : new_string(mode, 1);
++    }
++#endif
+     const char *endPtr = pathName + file->getLength() - 1;
+ 
+     // scan backwards looking for a directory delimiter.  This name should
+@@ -232,6 +241,16 @@
+ RexxString* SysFileSystem::extractExtension(RexxString *file)
+ {
+     const char *pathName = file->getStringData();
++#if defined(ORX_WASM)
++    // CMS: the type of HELLO REX C, as .REX
++    char fileId[24];
++    if (orxWasmFileId != NULL && orxWasmFileId(pathName, fileId))
++    {
++        char *type = strchr(fileId, ' ');
++        *type = '.';
++        return new_string(type, strcspn(type, " "));
++    }
++#endif
+     const char *endPtr = pathName + file->getLength() - 1;
+ 
+     // scan backwards looking for a directory delimiter.  This name should
+--- a/interpreter/runtime/InterpreterInstance.cpp
++++ b/interpreter/runtime/InterpreterInstance.cpp
+@@ -1398,6 +1398,12 @@
+ 
+ 
+ 
++#if defined(ORX_WASM)
++// WASM/CMS (wasmcms.cpp); rexximage is linked without it
++extern "C" int orxWasmSearch(const char *name, const char *extension, const char *parent, const char *path,
++    char *buffer, const char **error) __attribute__((weak));
++#endif
++
+ /**
+  * Resolve a program for intial loading or a subroutine call.
+  *
+@@ -1426,11 +1432,35 @@
+ 
+     SysSearchPath searchPath(parentDir, pathExtension);
+ 
++    auto search = [&](const char *extension)
++    {
++#if defined(ORX_WASM)
++        // CMS: util.cls is UTIL CLS on the disk of the caller, those of
++        // REXX_PATH, or any other, from A to Z
++        if (orxWasmSearch != NULL)
++        {
++            char fileId[24];
++            const char *error = NULL;
++            int found = orxWasmSearch(name, extension, parentDir, pathExtension, fileId, &error);
++            if (found != 0)
++            {
++                resolvedName = fileId;
++                return found > 0;
++            }
++            if (error != NULL)
++            {
++                reportException(Error_System_service_user_defined, new_string(error));
++            }
++        }
++#endif
++        return SysFileSystem::searchName(name, searchPath.path, extension, resolvedName);
++    };
++
+     // if the file already has an extension, this dramatically reduces the number
+     // of searches we need to make.
+     if (SysFileSystem::hasExtension(name))
+     {
+-        if (SysFileSystem::searchName(name, searchPath.path, NULL, resolvedName))
++        if (search(NULL))
+         {
+             return new_string(resolvedName);
+         }
+@@ -1440,7 +1469,7 @@
+     // if we are resolving a REQUIRES file, we first try extension .cls
+     if (type == RESOLVE_REQUIRES)
+     {
+-        if (SysFileSystem::searchName(name, searchPath.path, ".cls", resolvedName))
++        if (search(".cls"))
+         {
+             return new_string(resolvedName);
+         }
+@@ -1449,7 +1478,7 @@
+     // if we have a parent extension provided, use that in preference to any default searches
+     if (parentExtension != NULL)
+     {
+-        if (SysFileSystem::searchName(name, searchPath.path, parentExtension, resolvedName))
++        if (search(parentExtension))
+         {
+             return new_string(resolvedName);
+         }
+@@ -1460,14 +1489,14 @@
+     {
+         RexxString *ext = (RexxString *)searchExtensions->get(i);
+ 
+-        if (SysFileSystem::searchName(name, searchPath.path, ext->getStringData(), resolvedName))
++        if (search(ext->getStringData()))
+         {
+             return new_string(resolvedName);
+         }
+     }
+ 
+     // The file may purposefully have no extension.
+-    if (SysFileSystem::searchName(name, searchPath.path, NULL, resolvedName))
++    if (search(NULL))
+     {
+         return new_string(resolvedName);
+     }

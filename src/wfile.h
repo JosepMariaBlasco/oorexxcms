@@ -57,6 +57,8 @@ int wispth(char *id);                    /* a path can say it: HELLO REX */
 u8 *wsget(u32 n);                        /* storage of CMS */
 void wsput(u8 *p, u32 n);
 void wcmend(void);
+int wglobv(char *b, int n);              /* REXX_PATH, of GLOBALV */
+void wenvir(void);
 u32 wfree(void);                         /* CMS: free over us */
 int whas(u32 n);                         /* so much, in one piece? */
 int wsvc202(char *pl, char **ep, int how);

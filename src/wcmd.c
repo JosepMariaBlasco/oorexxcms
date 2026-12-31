@@ -168,6 +168,22 @@ static int cmscmd(char *s, int kind)
     ep[1] = p; ep[2] = b + strlen(b); ep[3] = ep[4] = ep[5] = 0;
     fence(); return wsvc202(t, ep, kind ? 0x01 : 0x0B);
 }
+/* REXX_PATH, in the group OOREXX of GLOBALV, to B, of N; its length. Before
+   anything else: the first time, GLOBALV may stay in storage, and if it did
+   where we were, the next WASM would not have so much in one piece */
+int wglobv(char *b, int n)
+{
+    static double al[6]; char *t = (char *)al, *ep[6], l[300]; int k;
+    static char c[] = "GLOBALV SELECT OOREXX STACK REXX_PATH";
+    memcpy(t, "GLOBALV SELECT  OOREXX  STACK   REXX_PAT", 40);
+    memset(t + 40, 0xFF, 8);
+    ep[0] = c; ep[1] = c + 8; ep[2] = c + strlen(c); ep[3] = 0;
+    ep[4] = ep[5] = 0;
+    k = CMSstackQuery();
+    if (wsvc202(t, ep, 1) || CMSstackQuery() <= k) return 0;
+    k = CMSconsoleRead(l); if (k < 0 || k >= n) return 0;
+    memcpy(b, l, (size_t)k); b[k] = 0; return k;
+}
 static void fromf(char *id)              /* from a file, and erase it */
 {
     int n, fd;
@@ -250,6 +266,12 @@ static int tget(char *b)
     return n;
 }
 #else                                    /* for the tests */
+int wglobv(char *b, int n)
+{
+    char *p = getenv("REXX_PATH");
+    if (!p || strlen(p) >= (size_t)n) return 0;
+    strcpy(b, p); return (int)strlen(p);
+}
 static int cp(char *s, int fl)
 {
     if (strncmp(s, "QUERY ", 6)) return 1;

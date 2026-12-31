@@ -50,7 +50,8 @@ SHORT=b"""
   return t[name~upper]
 """
 out={}
-out['ootest.frm']=sub(req(rd(T+'/ooTest.frm')),(rb'(?m)^::requires "rxregexp.cls"',b'-- rxregexp: not here'))
+out['ootest.frm']=sub(req(rd(T+'/ooTest.frm')),(rb'(?m)^::requires "rxregexp.cls"',b'-- rxregexp: not here'),
+  (rb'fileSpec~left\(fileSpec~caseLessPos\("ooTest.frm"\) - 2 \)',b'"/"'))    # it is OOTEST FRM A1: no directory
 out['oorexxu.cls']=sub(req(rd(T+'/framework/OOREXXUNIT.CLS')),
   (rb'"EMSCRIPTEN", "WASI"\)',b'"EMSCRIPTEN", "WASI", "CMS")'),
   (rb'(?m)^  self~init:super\(name, dir\)',b'  self~init:super(shortName(name), dir)'),

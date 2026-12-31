@@ -3,6 +3,7 @@
 # Usage: prepare.sh TESTSUITE OUT     TESTSUITE: a full clone of WebAssembly/testsuite
 # Needs wabt 1.0.34 (apt) and wasm-tools 1.219.1 (cargo install wasm-tools --locked).
 # Then: tests/runspec.sh OUT/js [qemu-s390x] [/tmp/wspec]
+[ $# = 2 ] || { echo "Usage: prepare.sh TESTSUITE OUT"; exit 24; }
 S=$1; O=$2; git -C "$S" checkout -q b25bf82 || exit 1
 conv() { mkdir -p "$O/$1/$3"; wast2json $4 "$2" -o "$O/$1/$3/$3.json"; }
 for f in "$S"/*.wast; do b=$(basename "$f" .wast); case $b in simd*) ;; *) conv js "$f" "$b";; esac; done

@@ -41,6 +41,23 @@ static u8 *slurp(char *name, u32 *len)
     fclose(f); *len = n; return p;
 #endif
 }
+/* 'SRCH REX D' ...: the first argument can be in quotes, and is one then */
+static int quoted(int c, char **v)
+{
+    static char b[256]; int i, k, q; size_t n = 0, l;
+    if (c < 3) return c;
+    q = v[2][0]; if (q != '\'' && q != '"') return c;
+    for (i = 2; i < c; i++) {
+        l = strlen(v[i]); if (n + l + 2 > sizeof b) return c;
+        if (n) b[n++] = ' ';
+        memcpy(b + n, v[i], l); n += l;
+        if (n > 1 && b[n - 1] == q) break;
+    }
+    if (i == c) return c;
+    b[n - 1] = 0; v[2] = b + 1;
+    for (k = 3, i++; i < c; ) v[k++] = v[i++];
+    return k;
+}
 int main(int argc, char **argv)
 {
     u8 *p; u32 n; Mod *m; Inst *in; Thr *t; int rc, e; Ext x; u32 i;
@@ -62,6 +79,7 @@ int main(int argc, char **argv)
     if (argc < 2) {
         printf("WSM001E No module specified\n"); return 24;
     }
+    argc = quoted(argc, argv); wenvir();
     p = slurp(argv[1], &n);
     if (!p) { printf("WSM002E %s WASM not found\n", argv[1]); return 28; }
     m = wload(p, truel(p, n), 0);

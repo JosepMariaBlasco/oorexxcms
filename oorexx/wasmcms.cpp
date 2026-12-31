@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <wasi/api.h>
 #include "rexx.h"
 #include "SysWasmHost.hpp"
 #include "SystemCommandsHosted.hpp"
@@ -30,19 +31,31 @@ IMPORT("terminal_only") void cmsTerminalOnly(void);
    library, reads the arguments and calls main() (--wrap: build.sh). With the memory of the
    moment of cmsSnapshot(), a program begins in resume() */
 IMPORT("snapshot") void cmsSnapshot(void);
+/* the C library has read the environment already, in the snapshot: REXX_PATH, of now */
+static void environment()
+{
+    __wasi_size_t count, size;
+    setenv("TMPDIR", "/a", 0);         /* .File~temporaryPath: there is no /tmp */
+    if (__wasi_environ_sizes_get(&count, &size) != 0) return;
+    uint8_t **names = (uint8_t **)malloc(count * sizeof(uint8_t *) + size);
+    if (names == NULL || __wasi_environ_get(names, (uint8_t *)(names + count)) != 0) return;
+    for (size_t i = 0; i < count; i++)
+        if (strncmp((char *)names[i], "REXX_PATH=", 10) == 0) setenv("REXX_PATH", (char *)names[i] + 10, 1);
+    free(names);
+}
 static bool started = false;           /* after the snapshot: CP can be asked */
 int RexxInitialize(void) __asm__("_Z14RexxInitializev");   /* it is C++, in no header */
 int __real___main_void(void);
 int __wrap___main_void(void)
 {
-    RexxInitialize(); cmsSnapshot(); started = true; setenv("TMPDIR", "/a", 0);
+    RexxInitialize(); cmsSnapshot(); started = true; environment();
     return __real___main_void();
 }
 __attribute__((export_name("resume"))) void resume(void)
 {
     started = true;
     cmsTerminalOnly();                 /* the host does not know that it was asked for */
-    setenv("TMPDIR", "/a", 0);         /* .File~temporaryPath: there is no /tmp */
+    environment();
     exit(__real___main_void());
 }
 
@@ -145,6 +158,86 @@ const char *orxWasmStoredFileId(const char *name)
     static char id[24];
     id[cmsFileId(name, strlen(name), id)] = 0;
     return id;
+}
+/* The search for programs (search.patch). hello.rex is not a file here, but what makes one with each
+   place: HELLO REX on that disk. The places: the disk of the caller; those of PATH, of an
+   application; REXX_PATH; and the disks, from A to Z.
+   REXX_PATH, which WASM/CMS takes from the group OOREXX of GLOBALV: disks and directories, with blanks between
+   them, and in quotes, as a string of Rexx, what has blanks: C '/u/me/my programs' F */
+static const char *rexxPath()
+{
+    const char *value = getenv("REXX_PATH");
+    return value == NULL ? "" : value;
+}
+/* the next place of a list, in WORD; its length, 0 at the end, -1 if a quote is not closed */
+static int nextPlace(const char *&p, char *word, size_t size)
+{
+    size_t n = 0;
+    while (*p == ' ') p++;
+    if (*p == '\'' || *p == '"')
+    {
+        char quote = *p++;
+        for (;; p++)
+        {
+            if (*p == 0) return -1;
+            if (*p == quote && *++p != quote) break;
+            if (n < size - 1) word[n++] = *p;
+        }
+        if (*p != 0 && *p != ' ') return -1;
+    }
+    else for (; *p != 0 && *p != ' '; p++) if (n < size - 1) word[n++] = *p;
+    word[n] = 0; return (int)n;
+}
+static bool isDisk(const char *place)
+{ char c = *place & ~32; return c >= 'A' && c <= 'Z' && place[1] == 0; }
+/* 1, and the fileid in BUFFER (24 bytes), if there is one; -1, not to look anywhere else.
+   ERROR: the list is not right */
+int orxWasmSearch(const char *name, const char *extension, const char *parent, const char *path,
+                  char *buffer, const char **error)
+{
+    static const char ok[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-_:$#@";
+    static char message[600];
+    char id[24], place[512], full[32];
+    if (orxWasmFileId(name, NULL))
+    {
+        if (extension != NULL) return -1;
+        int k = cmsFileId(name, strlen(name), buffer);
+        buffer[k] = 0; return k > 0 ? 1 : -1;
+    }
+    if (extension == NULL) extension = "";
+    if (strlen(name) + strlen(extension) > 17) return 0;
+    strcpy(full, name); strcat(full, extension);
+    size_t n = strspn(full, ok), t = full[n] == '.' ? strspn(full + n + 1, ok) : 0;
+    if (n == 0 || n > 8 || t == 0 || t > 8 || full[n + 1 + t] != 0) return 0;
+    for (size_t i = 0; full[i] != 0; i++) if (full[i] >= 'a' && full[i] <= 'z') full[i] -= 32;
+    full[n] = ' ';
+    auto on = [&](char disk)
+    {
+        snprintf(id, sizeof(id), "%s %c", full, disk >= 'a' && disk <= 'z' ? disk - 32 : disk);
+        int k = cmsFileId(id, strlen(id), buffer);
+        buffer[k] = 0; return k > 0;
+    };
+    /* first, that the lists are right: a bad one is not to be found out only some day */
+    const char *lists[2] = { path == NULL ? "" : path, rexxPath() };
+    for (int look = 0; look < 2; look++)
+    {
+        if (look == 1 && parent != NULL && isDisk(parent) && on(*parent)) return 1;
+        for (int i = 0; i < 2; i++)
+        {
+            const char *p = lists[i]; int k;
+            while ((k = nextPlace(p, place, sizeof(place))) > 0)
+            {
+                if (isDisk(place)) { if (look == 1 && on(*place)) return 1; }
+                else if (*place != '/' || i == 1)     /* there is no byte file system yet */
+                {
+                    snprintf(message, sizeof(message), "REXX_PATH: \"%s\" is not a disk", place);
+                    *error = message; return 0;
+                }
+            }
+            if (k < 0) { *error = "REXX_PATH: a quote is not closed"; return 0; }
+        }
+    }
+    return on('*');
 }
 /* the first word of PARSE SOURCE */
 const char *orxWasmPlatformName() { return "CMS"; }

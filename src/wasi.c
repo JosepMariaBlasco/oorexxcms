@@ -131,7 +131,11 @@ static int argsget(Thr *t, Fn *f, cell *a)
     }
     RET(0)
 }
-static char *env[] = { "PWD=/", "HOME=/", "PATH=/", 0 };
+/* REXX_PATH: what GLOBALV has, if anything (wglobv) */
+static char rexxp[320] = "REXX_PATH=";
+static char *env[] = { "PWD=/", "HOME=/", "PATH=/", 0, 0 };
+void wenvir(void)
+{ if (wglobv(rexxp + 10, 300) > 0) env[3] = rexxp; }
 static int envsz(Thr *t, Fn *f, cell *a)
 {
     Mem *m = mof(t); u32 n = 0, i;

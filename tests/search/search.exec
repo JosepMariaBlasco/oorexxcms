@@ -1,0 +1,29 @@
+/* SEARCH: which one ooRexx finds.  It needs disks D, E and F to write */
+trace o
+address command
+'GLOBALV SELECT OOREXX SET REXX_PATH'
+parse value 'WHERE REX SRCH REX UCL CLS' with a1 a2 b1 b2 c1 c2
+'COPYFILE' a1 a2 'A' a1 a2 'D (REPLACE'
+'COPYFILE' a1 a2 'A' a1 a2 'E (REPLACE'
+'COPYFILE' c1 c2 'A' c1 c2 'E (REPLACE'
+'COPYFILE' b1 b2 'A' b1 b2 'D (REPLACE'
+'COPYFILE' b1 b2 'A' b1 b2 'F (REPLACE'
+call run 'all on A, D has two', 'SRCH.REX'
+call run 'from D: its own first', '''SRCH REX D'''
+call run 'from F, which has none: A', '''SRCH REX F'''
+call path 'E'
+call run 'from F, REXX_PATH E', '''SRCH REX F'''
+call run 'from D, REXX_PATH E: its own', '''SRCH REX D'''
+call path '"E" ''D'''
+call run 'from F, REXX_PATH "E" ''D''', '''SRCH REX F'''
+call path 'E ''D'
+call run 'a quote not closed', '''SRCH REX F'''
+call path '/u/me/lib'
+call run 'a directory', '''SRCH REX F'''
+call path ''
+exit
+path: 'GLOBALV SELECT OOREXX SETL REXX_PATH' arg(1); return
+run:
+  say '---' arg(1)
+  'EXEC RUNOO' arg(2)
+  return
