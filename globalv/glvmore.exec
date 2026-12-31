@@ -1,0 +1,28 @@
+/* GLVMORE: details of GLOBALV, to compare one with another.          */
+/* It uses the group ZQ3, in storage only                             */
+trace o
+address command
+say 'GRPSTACK:'
+n = queued()
+'GLOBALV GRPSTACK'
+say 'rc' rc', lines' queued() - n
+do queued() - n
+  parse pull line
+  say '<' || line || '>' length(line)
+end
+'GLOBALV SELECT ZQ3 PURGE'
+'GLOBALV SELECT ZQ3 SET A 1 NUL'
+'GLOBALV SELECT ZQ3 SETL lower Mixed Value'
+'GLOBALV SELECT ZQ3 SETL TRAIL  two before, two after  '
+say 'LIST of three, and one that is not there:'
+'GLOBALV SELECT ZQ3 LIST A NUL NOTHERE lower'
+say 'rc' rc
+'GLOBALV SELECT ZQ3 STACK TRAIL lower LOWER'
+do queued() - n
+  parse pull line
+  say '<' || line || '>' length(line)
+end
+address cms 'globalv select zq3 setl typed Mixed Value'
+say 'ADDRESS CMS, in small letters:'
+'GLOBALV SELECT ZQ3 LIST'
+'GLOBALV SELECT ZQ3 PURGE'

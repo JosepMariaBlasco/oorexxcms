@@ -46,8 +46,9 @@ From what the manual says:
 - LASTING is written again only when it is needed, and only if it can be.
 - The messages are our own, `GLVnnnx`, with the numbers of CMS.
 
-Not compared with a real one: what `LIST` and `GRPLIST` write is from memory, and so is whether small letters are kept.
-`GLVTEST` can be run there to see, but **it changes `LASTING GLOBALV` and `SESSION GLOBALV`**: copy them first.
+Compared with the one of IBM, on VM/ESA 2.4 (31 December 2026): `GLVTEST`, 20 of its 21 checks are the same, and what `LIST`
+and `GRPLIST` write is now as there, but for the order. The other check is `GRPSTACK`: `GLVMORE EXEC` is to see that,
+and small letters. `GLVTEST` **changes `LASTING GLOBALV` and `SESSION GLOBALV`**: copy them first.
 
 `GET` and `PUT` do not work from ooRexx, which has no EXECCOMM (-503): `STACK` does.
 

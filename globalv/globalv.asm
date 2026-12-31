@@ -77,6 +77,7 @@ DWORDS   DC    A((ENDCODE-GLOBALV+WORKLEN+7)/8)
 BYTES    DC    A(((ENDCODE-GLOBALV+WORKLEN+7)/8)*8)
 WORKL    DC    A(WORKLEN)
 CODEL    DC    A(ENDCODE-GLOBALV)
+         LTORG                     here: only R12 is the base
          DROP  R12
 *
 * The nucleus extension
@@ -210,8 +211,10 @@ SUBL     CLC   0(8,R2),TOK
          LA    R2,12(,R2)
          CLI   0(R2),X'FF'
          BNE   SUBL
-BADF     LA    R2,M628
-         LA    R3,L'M628
+BADF     MVC   OUTB(L'M628),M628
+         MVC   OUTB+L'M628(8),TOK
+         LA    R2,OUTB
+         LA    R3,L'M628+8
          LA    R4,4
          B     ERROR
 SUBOK    MVC   LASTS,8(R2)         S, P or neither
@@ -282,9 +285,9 @@ NEEDEP   LA    R2,M631
 *
 * LIST, the names given or all of them
 *
-LIST     MVC   OUTB(20),=CL20' SELECTED TABLE IS:'
-         MVC   OUTB+20(8),GROUP
-         LA    R6,28
+LIST     MVC   OUTB(19),=CL19'SELECTED TABLE IS:'
+         MVC   OUTB+19(8),GROUP
+         LA    R6,27
          CALLX TYPE
          CALLX WORD
          LTR   R6,R6
@@ -302,16 +305,17 @@ LISTALL  CALLX FINDG
          L     R7,12(,R2)
 LISTA1   LTR   R7,R7
          BZ    EXIT
+         CLI   9(R7),0             not those that are null
+         BE    LISTA2
          CALLX TAKE
          CALLX SHOW
-         L     R7,0(,R7)
+LISTA2   L     R7,0(,R7)
          B     LISTA1
 GRPLIST  L     R7,GROUPS
 GRPL1    LTR   R7,R7
          BZ    EXIT
-         MVI   OUTB,C' '
-         MVC   OUTB+1(8),4(R7)
-         LA    R6,9
+         MVC   OUTB(8),4(R7)
+         LA    R6,8
          CALLX TYPE
          L     R7,0(,R7)
          B     GRPL1
@@ -582,9 +586,13 @@ STORE2   CALLX CLOSE
 STOREX   OUT   SSTORE
 * KEEP: only in storage
 KEEP     IN    SKEEP
+         CALLX ADDG
+         B     KEEP1
+* ADDG: R2, the group GROUP, which is made if there is none
+ADDG     IN    SADDG
          CALLX FINDG
          LTR   R2,R2
-         BNZ   KEEP1
+         BNZ   ADDGX
          LR    R8,R3
          LA    R0,2                a new group
          DMSFREE DWORDS=(0),TYPE=NUCLEUS,ERR=FULL
@@ -594,6 +602,7 @@ KEEP     IN    SKEEP
          MVC   4(8,R1),GROUP
          ST    R1,0(,R8)
          LR    R2,R1
+ADDGX    OUT   SADDG
 KEEP1    L     R0,NAML
          A     R0,VALL
          A     R0,=F'17'
@@ -676,6 +685,8 @@ INIT     IN    SINIT
          BNE   *+10
          MVC   DEFGRP,=CL8'UNNAMED'
          MVC   SGROUP,GROUP
+         MVC   GROUP,=CL8'UNNAMED' it is always there
+         CALLX ADDG
          MVI   ONLYNEW,0
          MVC   FILEN,=CL8'LASTING'
          CALLX READF
@@ -915,7 +926,7 @@ RENAMEPL DS    0D
 M047     DC    C'GLV047E No function: INIT, SELECT, GRPLIST...'
 M104     DC    C'GLV104S A file GLOBALV cannot be read'
 M109     DC    C'GLV109S There is no more storage'
-M628     DC    C'GLV628E That is not a function of GLOBALV'
+M628     DC    C'GLV628E Not a function of GLOBALV: '
 M631     DC    C'GLV631E SETL: not from an EXEC of CMS, only from REXX'
 M631R    DC    C'GLV631E GET and PUT are for a program in REXX'
 CAPITALS DC    256AL1(*-CAPITALS)
@@ -959,6 +970,7 @@ SPUSH    DS    A
 SFIND    DS    A
 SSTORE   DS    A
 SKEEP    DS    A
+SADDG    DS    A
 SFREE    DS    A
 SPURGEG  DS    A
 SPURGEA  DS    A
