@@ -1,0 +1,42 @@
+ooRexx trunk r14549: storage C and D (#2375, #2373) and the new kernel lock
+(#2207), 31 December 2026, branch nombres
+===========================================================================
+
+storage.patch: SET_LARGEBLOCK is out, it is in trunk; and what is left for
+malloc when the heap grows is 64 KB, not 32 (below). small-heap.patch: only its
+context.
+
+PARSE ENDS. VM/370 CE V1R1.2: 682 tests, 0 failures, T=12 (r14504: Error 5
+before the first one). Linux, WASMPAGES, from 104 to 136, each 2 or 4:
+                               r14504        r14549, 32 KB   r14549, 64 KB
+  PARSE ends from              124 pages     108             108
+  and with no error from       132           114             116
+  Array, errors, 114 to 136    4 to 2        1               3, then 1
+  storage.rex, to 30 rounds    10 of 16      8 of 16         8 of 16
+  CALL, 100 to 126             24 to 33 s    23 to 39 s      -
+  RAISE, 100 to 120            8 to 11 s     10 to 15 s      -
+DonationSize: 512 KB, a segment, as trunk has it, and 64 KB give the same in
+seven groups and storage.rex, 5 to 11 sizes each. It stays as it is.
+
+STREAM, 64 KB AND NOT 32. After storage runs out the heap has taken all, and
+!C_STREAM_INIT, which wants 16 KB of malloc, fails in each test until the end:
+25 errors. It comes and goes each 8 pages (a segment), in r14504 too (130), and
+VM/370 falls on it:
+  VM/370, errors and failures       32 KB     64 KB
+    Stream      133 tests           59        39
+    Macrospace   38                 -         1   (r14504: 13)
+    PARSE       682                 0         0
+    CHAROUT      38                 -         6
+    Array       157                 -         1
+    RAISE        37                 0, T=313  -
+    storage.rex                     30 of 30  30 of 30
+Array and PARSE lose some 2 pages for it, on Linux.
+
+THREADS. Four that work and one that sleeps, Linux, three times: 0.93 s before
+and 0.52 now; the longest nap of 10 ms, 515 ms before and 97 now.
+
+THE SUITE (test r14550), Linux: 23,228 tests, 135 failures and errors; 134
+before. The one more is new, KernelLock: the longest wait has to be under 60 ms;
+here 86, and 75 with r14504 (it does not always fail). Four new tests of links
+and permissions go to notcms.txt.
+The whole suite has not been run on VM/370.

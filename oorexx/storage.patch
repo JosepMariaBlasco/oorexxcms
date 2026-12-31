@@ -27,15 +27,6 @@
          // save the topmost package object we can find for error reporting
 --- a/interpreter/memory/MemorySegment.cpp
 +++ b/interpreter/memory/MemorySegment.cpp
-@@ -211,7 +211,7 @@
-  * @param mem    The hosting memory object.
-  */
- LargeSegmentSet::LargeSegmentSet(MemoryObject *mem) :
--    MemorySegmentSet(mem, SET_NORMAL, "Large Allocation Segments"),
-+    MemorySegmentSet(mem, SET_LARGEBLOCK, "Large Allocation Segments"),
-     deadCache("Large Block Allocation Pool"), requests(0), smallestObject(0), largestObject(0) { }
- 
- 
 @@ -904,12 +904,11 @@
  {
      // The block we had, if any, has been swept with the rest of its segment.
@@ -189,7 +180,7 @@
 +    bool filled = fillReserve();
 +    // the heap does not take the last that there is
 +    void *block = calloc(size, 1);
-+    void *volatile rest = block == NULL ? NULL : malloc(32 * 1024);
++    void *volatile rest = block == NULL ? NULL : malloc(64 * 1024);
 +    // (but for a small segment, which is to report that there is no memory)
 +    if (block != NULL && size > 16 * 1024 && (rest == NULL || !filled))
 +    {

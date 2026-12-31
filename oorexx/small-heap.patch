@@ -1,9 +1,9 @@
 --- a/interpreter/memory/MemorySegment.cpp
 +++ b/interpreter/memory/MemorySegment.cpp
-@@ -66,8 +66,8 @@
- const size_t MemorySegmentSet::SegmentDeadSpace = (MemorySegment::SegmentSize - MemorySegment::MemorySegmentOverhead);
- // space available in a larger allocation.
+@@ -68,8 +68,8 @@
  const size_t MemorySegmentSet::LargeSegmentDeadSpace = (LargeSegmentSize - MemorySegment::MemorySegmentOverhead);
+ // how much the normal set gives to the large one, if it has it, when there is no more memory
+ const size_t NormalSegmentSet::DonationSize = MemorySegment::SegmentSize;
 -const size_t NormalSegmentSet::InitialNormalSegmentSpace = ((MemorySegment::SegmentSize * 12) - MemorySegment::MemorySegmentOverhead);
 -const size_t LargeSegmentSet::InitialLargeSegmentSpace = (LargeSegmentSize - MemorySegment::MemorySegmentOverhead);
 +const size_t NormalSegmentSet::InitialNormalSegmentSpace = ((MemorySegment::SegmentSize * 3) - MemorySegment::MemorySegmentOverhead);

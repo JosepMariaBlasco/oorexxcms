@@ -67,20 +67,20 @@ What is not here
 
 Of ooRexx itself
 ----------------
-  - This is ooRexx 5.4.0 beta (trunk, r14504), not a release.
+  - This is ooRexx 5.4.0 beta (trunk, r14549), not a release.
   - nthWeekdayOfMonth, a new method of DateTime, gives error 88.917 with
     '1st', '2nd', '3rd'...
 
 Where this comes from
 ---------------------
-  The test suite of ooRexx, the language and its classes: 373 groups. 187
+  The test suite of ooRexx, the language and its classes: 374 groups. 191
   tests, which want a shell of Unix or another rexx, are not run.
 
                           this one, Linux    r14403, VM/370
     groups, no failure          355                336
-    groups, some failure         17                 35
-    tests                    23,217             21,822
-    failures and errors         123                175
+    groups, some failure         18                 35
+    tests                    23,228             21,822
+    failures and errors         135                175
 
   The same interpreter of WebAssembly runs on both. The whole suite has not
   been run with this revision on CMS, and never on VM/ESA or on VM/370+.

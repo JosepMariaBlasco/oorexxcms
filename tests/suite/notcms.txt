@@ -32,6 +32,9 @@ class/Class.testGroup TEST_METACLASS_NEW_NOT_A_CLASS rexx
 class/Class.testGroup TEST_METHODS_SUPPLIER_NOT_A_SUPPLIER rexx
 class/CommandHandler.testGroup TEST_RAISE_SYNTAX_ADDITIONAL_ISA_TRUE rexx
 class/File.testGroup TEST_CANREAD_CANWRITE_UNIX unix
+class/File.testGroup TEST_FILE_SETREADONLY_LINK_CHANGES unix
+class/File.testGroup TEST_FILE_SETWRITABLE_LINK_CHANGES unix
+class/File.testGroup TEST_FILE_SETWRITABLE_NO_PERMISSIONS unix
 class/Message.testGroup TEST_NOTIFY_MESSAGECOMPLETE_RAISES rexx
 class/Message.testGroup TEST_RESULT_CHANGED_CONDITION rexx
 class/Method.testGroup TEST_NEW_ARRAY_FROM_FILE rexx
@@ -173,6 +176,7 @@ rexxutil/SysEventSem.testGroup TEST_MADE_UP_HANDLE rexx
 rexxutil/SysEventSem.testGroup TEST_RESET_WHILE_WAITING rexx
 rexxutil/SysFileXXX.testGroup TEST_FILECOPY_TARGET_KEPT unix
 rexxutil/SysFileXXX.testGroup TEST_FILEDELETE_UNIX_LINK unix
+rexxutil/SysFileXXX.testGroup TEST_FILECOPY_TARGET_CHANGES unix
 rexxutil/SysFormatMessage.testGroup TEST_STRING_RAISES rexx
 rexxutil/SysMutexSem.testGroup TEST_CLOSED_HANDLE rexx
 rexxutil/SysMutexSem.testGroup TEST_CREATE_NO_NAME rexx
