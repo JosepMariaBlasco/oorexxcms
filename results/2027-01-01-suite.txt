@@ -1,0 +1,39 @@
+The whole suite on VM/370, 1 January 2027: ooRexx r14549, tests r14550, branch
+nombres, VM/370 CE V1R1.2, 8 MB for ooRexx
+==============================================================================
+
+                              this one   r14403, 27 December   this one, Linux
+  groups with no failure         344         336                   355
+  groups with some failure        28          35                    18
+  groups with no result            2           1                     1
+  tests                       21,862      21,822                23,228
+  failures and errors            160         175                   135
+No result: MethodArgs, which wants rxregexp, and PRECEDENCE (1,366 tests: Error
+5 when it makes them, as always).
+
+ON VM/370 AND NOT ON LINUX: storage. Error 5 in CHAROUT 3, STRIP 2 and 2,
+Array 1, CollectionMethods 9, setbuffersize 1, Object 2, Package 1, Stem 2,
+encode_decodeBase64 1, and others; Macrospace 1, SysStemSort 1. By their
+messages, 28 of the 160 are storage.
+Long ones, seconds of CPU: DateTime 1,287 (97 tests, none fails), CALL 328,
+RAISE 305. oncms.py waits for 900 s now, not 400; DateTime was run with 2,400,
+and SysGetMessage with (CAT): 1 failure, and 7 without.
+
+A FAULT OF OURS, FOUND HERE AND PUT RIGHT: sched_yield (src/wasi.c)
+Message did not end: TEST_HALT_IN_OWN_CLASSES_CATCH, always, in 900 s; with
+r14504 it did end, in 28. The fault was ours, and older than that:
+  - malloc has a lock. A thread that finds it taken goes round 63 times, and
+    calls sched_yield.
+  - Our sched_yield left 0 loops in the turn. WEXEC takes one away and stops if
+    there are 0 or less; WFAST and the code of WJIT use BCT, which stops at 0
+    only: -1, and the next stop is 4,294,967,295 loops later.
+  - So, if the turn of a thread ended inside malloc and another one asked for
+    storage, this one never let it go. Only on CMS: elsewhere there is no WFAST.
+Now it leaves 1. Any thread could fall into it; r14543 (the turns of the
+kernel lock) only changed the moment.
+  examples/yield.wat, before: no end; now OK, at once; with HEAT=1 too.
+  Message, twice, and once more: 76 tests, no failure, 26 s.
+The suite was run with the fault; then, with it put right, Message, DateTime,
+SysGetMessage and the groups of threads (EventSemaphore, MutexSemaphore,
+Alarm, Ticker, Object, GUARD, REPLY, KernelLock): as before, or better.
+src/: 27,289 of the official tests (js), x86-64 with the sanitizers.

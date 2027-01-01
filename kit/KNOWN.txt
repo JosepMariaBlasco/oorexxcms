@@ -76,13 +76,14 @@ Where this comes from
   The test suite of ooRexx, the language and its classes: 374 groups. 191
   tests, which want a shell of Unix or another rexx, are not run.
 
-                          this one, Linux    r14403, VM/370
-    groups, no failure          355                336
-    groups, some failure         18                 35
-    tests                    23,228             21,822
-    failures and errors         135                175
+                          this one, Linux  this one, VM/370
+    groups, no failure          355                344
+    groups, some failure         18                 28
+    tests                    23,228             21,862
+    failures and errors         135                160
 
-  The same interpreter of WebAssembly runs on both. The whole suite has not
-  been run with this revision on CMS, and never on VM/ESA or on VM/370+.
+  The same interpreter of WebAssembly runs on both. The whole suite has
+  never been run on VM/ESA or on VM/370+. Two groups give no result on VM/370:
+  one wants a library that is not here, the other does not fit in 8 MB.
 
   Not tried at all: directories of SFS, the byte file system, and z/VM.

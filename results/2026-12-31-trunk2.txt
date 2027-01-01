@@ -39,4 +39,4 @@ THE SUITE (test r14550), Linux: 23,228 tests, 135 failures and errors; 134
 before. The one more is new, KernelLock: the longest wait has to be under 60 ms;
 here 86, and 75 with r14504 (it does not always fail). Four new tests of links
 and permissions go to notcms.txt.
-The whole suite has not been run on VM/370.
+The whole suite on VM/370: 2027-01-01-suite.txt.

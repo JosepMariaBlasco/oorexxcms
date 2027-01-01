@@ -425,8 +425,9 @@ static int randget(Thr *t, Fn *f, cell *a)   /* not for secrets */
     }
     RET(0)
 }
+/* until the next loop. Not 0: WFAST takes one away, and looks for 0 */
 static int yield(Thr *t, Fn *f, cell *a)
-{ (void)f; t->quant = 0; RET(0) }
+{ (void)f; t->quant = 1; RET(0) }
 static int poll(Thr *t, Fn *f, cell *a)  /* clocks: the first to come */
 {
     Mem *m = mof(t); u32 i, p; W w, best; u8 b[32]; int any = 0;

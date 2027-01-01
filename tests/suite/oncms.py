@@ -4,7 +4,7 @@ the ZT* CLS; as text, the REX of OUT/files; ZQCMD EXEC (zqcmd.exec, for tocms.py
 of CP, and the suite thinks of a shell (ECHO takes the terminal)."""
 import subprocess,sys,re,time,os     # then: compare.py OUT, and why.py OUT
 S,opt=sys.argv[1:3]; D=S+'/cms'; gs=sys.argv[3:]; C=os.environ['CMSPY']; H=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); os.makedirs(D,exist_ok=True)
-run=lambda *a:subprocess.run(['python3','-I',C,'-t','400',*a],capture_output=True,text=True,errors='replace').stdout
+run=lambda *a:subprocess.run(['python3','-I',C,'-t','900',*a],capture_output=True,text=True,errors='replace').stdout
 B=12
 old=[]
 run('purge reader all')

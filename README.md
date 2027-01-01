@@ -191,7 +191,7 @@ Under its CMS of EC mode, `IPL 290`, with `DEF STOR 128M`, the memory of the pro
   thread is in a structure of its own.
 - **Pseudo-threads** (`src/wsched.c`): each thread runs a number of loops, and then the
   next one. An atomic operation is any operation, and an execution can be repeated.
-  `examples/threads.wat` has three of them.
+  `examples/threads.wat` has three of them; in `examples/yield.wat` one waits for another with `sched_yield`.
 - **Exceptions** are looked for in a list of frames (`raise`, in `src/wexec.c`).
 - **A file is in pieces** (`src/wfile.c`): one that grows gets one more, and nothing is moved. `tests/tfile.c`
   tries it.
