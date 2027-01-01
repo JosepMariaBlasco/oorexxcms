@@ -63,6 +63,7 @@ end
 if sfs & h <> '' then do
   'EXECIO 1 DISKW ZQRO DATA' g '1 (FINIS STRING one'
   call out 'ZQRO DATA' g': rc' rc
+  call cmd 'RELEASE' g                  /* not twice, R/W and R/O     */
   call cmd 'ACCESS' dg h '(FORCERO'
   'STATE * *' h
   if rc <> 36 then do
@@ -70,6 +71,7 @@ if sfs & h <> '' then do
     call wasm 'READONLY' h
     call cmd 'RELEASE' h
   end
+  call cmd 'ACCESS' dg g
   'ERASE ZQRO DATA' g
 end
 else call out 'not tried'
