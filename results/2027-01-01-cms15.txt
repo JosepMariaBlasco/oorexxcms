@@ -1,0 +1,32 @@
+ooRexx for CMS 0.9 on a real VM/ESA 2.4 (CMS level 15, 32 MB), 1 January 2027:
+ooRexx r14549; and, for the first time, with directories of SFS
+==============================================================================
+
+The kit, CMS15 2: its 13 steps, rc 0. REXXCPS, 10 30: 9,040 clauses per second
+(9,355 on 26 December, r14403).
+
+SFSTEST, two directories of SFS with a letter, F (empty) and G, below F:
+  ooRexx and cmssystm.cls        53 good, 0 bad
+  the same G, accessed as H with FORCERO: R/O
+                                  6 good, 0 bad
+Files of CMS, as on a minidisk: made, read, added to, replaced, renamed,
+erased, copied with COPYFILE, listed with SysFileTree, and programs called
+there. 600 KB written and read: 77 s of the clock.
+
+A DIRECTORY IN THE PLACE OF THE MODE, 'ZQN2 DATA .OOREXX'
+  the REXX of CMS     LINEOUT, LINEIN and STREAM take it. QUERY EXISTS gives
+                      the whole name of the directory, also if it was asked
+                      with the letter, where ours gives F1
+  CMS                 ERASE takes it; STATE, EXECIO and LISTFILE, rc 24
+  ooRexx here         no: QUERY EXISTS "", LINEOUT 1. To be done
+
+SEEN ON THE WAY
+  SysFileTree('* *' m) gives as many files as LISTFILE: 74 on A, 1 on G, 746
+  on S. But SFSLIST, a program that did so on A, F, G and S, took 62 s of CPU:
+  to know the size of a file of text, all of it is read.
+  STATE, with the plist of always, says DMSSTT253E of three big files on S
+  (DMSGPI, DMSOM and OSMACRO1 MACLIB). ESTATE should do: not tried.
+  SysFileMove from F to G gives 22, and moves nothing. On VM/370 too, between
+  two disks.
+  REXX WASM and WASM MODULE have to be of the same kit: with an older REXX
+  WASM, "Program HELLO.REX was not found", and SysFileTree gives 0.

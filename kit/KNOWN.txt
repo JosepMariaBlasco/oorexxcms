@@ -25,6 +25,9 @@ Files and directories
     name.
   - The times of a file cannot be set: SysSetFileDateTime gives -1. On VM/370
     they have no seconds.
+  - SysFileMove from a disk to another gives 22, and moves nothing. Use
+    SysFileCopy and then SysFileDelete.
+  - SysFileTree of a disk with many files is slow: it reads those of text.
   - No permissions and no links. setReadOnly does nothing.
   - In a file of fixed records, the blanks at the end of a line are lost.
   - Until a file is closed, what was written is only in storage. If the
@@ -86,4 +89,6 @@ Where this comes from
   never been run on VM/ESA or on VM/370+. Two groups give no result on VM/370:
   one wants a library that is not here, the other does not fit in 8 MB.
 
-  Not tried at all: directories of SFS, the byte file system, and z/VM.
+  Directories of SFS, with a letter (ACCESS .DIR F), were tried on VM/ESA 2.4
+  and work as minidisks. A directory in the place of the letter does not,
+  yet. Not tried at all: the byte file system, and z/VM.
