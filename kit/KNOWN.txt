@@ -57,8 +57,8 @@ What is not here
     WASM.
   - External libraries: rxsock, rxregexp, rxmath, ooSockets.
   - .RexxInfo~executable and ~libraryPath are .nil.
-  - SysGetMessage reads its catalogs as text, and does not know them. It may
-    work with WASM (CAT): not tried.
+  - SysGetMessage reads its catalogs as text, and does not know them. With
+    WASM (CAT) it does: of its tests, 1 fails, and 7 without.
   - A nucleus extension that a command loads for the first time while ooRexx
     runs may stay where our storage was: the next WASM ends with WSM004E,
     until NUCXDROP or IPL CMS. Load it before. (REXX_PATH does so itself.)

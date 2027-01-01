@@ -91,9 +91,9 @@ What to expect
     It took half a minute there. Always give it the 10 and the 30: without
     them it does 100 x 100, 33 times as much.
   - The test suite of ooRexx, the part of the language and its classes, was
-    run on VM/370 with an earlier revision, r14403: 336 of 371 groups with no
-    failure. Most of what fails wants directories, long names, or more
-    storage than there is there. KNOWN.txt says what.
+    run on VM/370 with r14549: 344 of 374 groups with no failure. Most of
+    what fails wants directories, long names, or more storage than there is
+    there. KNOWN.txt says what.
 
 What it does not do (more, in KNOWN.txt)
 ----------------------------------------
